@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impulse Forge</title>
+<style>
+:root {
+  --bg: #12151c; --panel: #1a1f2a; --panel2: #202634; --border: #2a3140; --text: #d8dee9; --muted: #8a93a6;
+  --accent: #5b8def; --warn: #e06c75; --portal: #c678dd; --time: #e5c07b; --ok: #98c379;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; overflow: hidden; }
+body { display: grid; grid-template-rows: 40px 1fr 236px; grid-template-columns: 228px 1fr 256px; height: 100vh; }
+header { grid-column: 1 / 4; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.brand { font-weight: 700; letter-spacing: .02em; margin-right: 8px; }
+.brand span { color: var(--accent); }
+.spacer { flex: 1; }
+aside, footer { background: var(--panel); overflow-y: auto; }
+#left { border-right: 1px solid var(--border); padding: 8px; }
+#right { border-left: 1px solid var(--border); padding: 8px; }
+main { position: relative; overflow: hidden; background: var(--bg); }
+footer { grid-column: 1 / 4; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 470px 300px; gap: 0; overflow: hidden; }
+footer > section { padding: 8px 12px; border-right: 1px solid var(--border); overflow: auto; }
+section h3 { margin: 4px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+aside section { margin-bottom: 12px; }
+.muted { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+button, select, input[type=number], input[type=text] {
+  font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; }
+button { cursor: pointer; }
+button:hover { border-color: #3c4558; background: #262d3d; }
+button.on, button[aria-pressed=true] { border-color: var(--accent); background: #22314f; color: #fff; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
+select { padding: 3px 4px; min-width: 0; max-width: 100%; }
+label.row > select, label.row > span { justify-self: end; }
+input[type=number] { width: 64px; font-family: var(--mono); padding: 2px 4px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+label.row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 8px; margin: 4px 0; }
+label.row .val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+label.slider { display: block; margin: 6px 0; }
+label.slider .top { display: flex; justify-content: space-between; }
+label.check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.toolgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.toolgrid button { padding: 5px 2px; font-size: 12px; }
+#palette { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.swatch { display: flex; align-items: center; gap: 5px; padding: 3px 5px; font-size: 11.5px; text-align: left; white-space: nowrap; overflow: hidden; }
+.swatch i { width: 12px; height: 12px; border-radius: 2px; flex: none; border: 1px solid #0006; }
+.swatch.impossible i { box-shadow: 0 0 6px var(--warn); }
+#inspector .empty { color: var(--muted); font-size: 12px; }
+.matgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px 4px; font-size: 11px; color: var(--muted); }
+.matgrid input { width: 100%; }
+canvas { display: block; }
+#plan { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+#hint { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font-size: 12px; pointer-events: none; background: #12151ccc; padding: 2px 6px; border-radius: 4px; }
+#startOverlay { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; }
+#startOverlay button { font-size: 14px; padding: 7px 16px; box-shadow: 0 4px 16px #0008; }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--border); color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+.badge.full { color: var(--ok); border-color: #3d5a3a; }
+.badge.preview { color: var(--time); border-color: #5c4f2e; }
+.badge.warn { color: var(--warn); border-color: #6a3439; }
+#echo { width: 100%; height: 178px; }
+table.rt { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.rt th, table.rt td { padding: 2px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+table.rt th:first-child, table.rt td:first-child { text-align: left; color: var(--muted); }
+table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.stack > * + * { margin-top: 6px; }
+.warnbox { color: var(--warn); font-size: 12px; }
+.note { color: var(--muted); font-size: 11.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Impulse <span>Forge</span></div>
+  <label title="Load a starter room">Preset <select id="preset" title="Starter rooms"></select></label>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+  <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+  <button id="saveBtn" title="Save the room (both A/B slots) as JSON">Save</button>
+  <button id="loadBtn" title="Load a room JSON file">Load</button>
+  <input type="file" id="loadFile" accept=".json,application/json" hidden>
+  <span class="spacer"></span>
+  <span id="badges"></span>
+  <span id="status" class="mono muted" title="Last render: quality, time, image-source order, taps"></span>
+</header>
+
+<aside id="left">
+  <section>
+    <h3>Tools</h3>
+    <div class="toolgrid" id="tools"></div>
+  </section>
+  <section>
+    <h3>Materials <span class="muted">(approx.)</span></h3>
+    <div id="palette"></div>
+  </section>
+  <section>
+    <h3>Floor &amp; ceiling</h3>
+    <label class="row" title="Floor material">Floor <select id="floorMat" title="Floor material"></select></label>
+    <label class="row" title="Ceiling material">Ceiling <select id="ceilMat" title="Ceiling material"></select></label>
+  </section>
+  <section>
+    <h3>Material override</h3>
+    <label class="row" title="Swap every wall's material without changing geometry (non-destructive)">All walls <select id="overrideMat" title="Material override"></select></label>
+    <label class="check" title="Apply the override to floor and ceiling too"><input type="checkbox" id="overrideFC" checked> Include floor &amp; ceiling</label>
+  </section>
+  <section>
+    <h3>Selected wall</h3>
+    <div id="inspector"></div>
+  </section>
+  <section>
+    <h3>Edit material</h3>
+    <label class="row" title="Material to edit (this room only)">Material <select id="editMat" title="Material to edit"></select></label>
+    <div class="matgrid" id="matEditor"></div>
+    <div class="note">α: absorption per band (−0.5…1, below 0 amplifies). s: scattering.</div>
+  </section>
+</aside>
+
+<main id="centre">
+  <canvas id="plan" title="Floor plan"></canvas>
+  <div id="hint"></div>
+  <div id="startOverlay"><button class="primary" id="startBtn" title="Start audio (browsers need a click first)">▶ Start audio</button></div>
+</main>
+
+<aside id="right">
+  <section class="stack">
+    <h3>Test sound</h3>
+    <label class="row" title="Sound played through the room">Source
+      <select id="sound" title="Test sound">
+        <option value="clap">Clap</option><option value="snare">Snare</option><option value="voice">Voice-like</option>
+        <option value="sweep">Sine sweep</option><option value="file">Your file…</option><option value="mic">Microphone</option>
+      </select></label>
+    <input type="file" id="soundFile" accept="audio/*" hidden>
+    <div style="display:flex; gap:6px"><button id="playBtn" class="primary" title="Play / stop the looping test sound (Space)">Play</button>
+      <span id="soundNote" class="note"></span></div>
+    <label class="slider" title="Time between repeats of the test sound"><span class="top"><span>Loop period</span><span class="val num" id="loopVal"></span></span><input type="range" id="loop" min="0.5" max="8" step="0.1" title="Loop period (s)"></label>
+    <label class="slider" title="Equal-power wet/dry mix. The IR already contains the direct sound."><span class="top"><span>Wet / dry</span><span class="val num" id="wetVal"></span></span><input type="range" id="wet" min="0" max="1" step="0.01" title="Wet / dry mix"></label>
+    <label class="slider" title="Master volume (a limiter protects the output)"><span class="top"><span>Volume</span><span class="val num" id="volVal"></span></span><input type="range" id="vol" min="-40" max="12" step="0.5" title="Master volume (dB)"></label>
+  </section>
+  <section class="stack">
+    <h3>Room</h3>
+    <label class="slider" title="Ceiling height (floor and ceiling are reflecting planes)"><span class="top"><span>Ceiling height</span><span class="val num" id="hVal"></span></span><input type="range" id="height" min="2" max="40" step="0.1" title="Ceiling height (m)"></label>
+    <label class="slider" title="Source height above the floor"><span class="top"><span>Source height</span><span class="val num" id="szVal"></span></span><input type="range" id="srcZ" min="0.1" max="10" step="0.05" title="Source height (m)"></label>
+    <label class="slider" title="Listener height above the floor"><span class="top"><span>Listener height</span><span class="val num" id="lzVal"></span></span><input type="range" id="lisZ" min="0.1" max="10" step="0.05" title="Listener height (m)"></label>
+    <label class="slider" title="Listener facing direction (0° = +x, counter-clockwise). You can also drag the arrow on the plan."><span class="top"><span>Listener facing</span><span class="val num" id="yawVal"></span></span><input type="range" id="yaw" min="-180" max="180" step="1" title="Listener facing (degrees)"></label>
+  </section>
+  <section class="stack">
+    <h3>Quality</h3>
+    <label class="slider" title="Rays for the late tail (full pass; 1500 while dragging)"><span class="top"><span>Rays</span><span class="val num" id="raysVal"></span></span><input type="range" id="rays" min="1000" max="20000" step="500" title="Ray count"></label>
+    <label class="slider" title="Image-source reflection order (full pass; 2 while dragging)"><span class="top"><span>Image-source order</span><span class="val num" id="orderVal"></span></span><input type="range" id="order" min="1" max="5" step="1" title="Image-source order"></label>
+    <label class="slider" title="Maximum extra gain an amplifying wall may add along one path before it starts absorbing"><span class="top"><span>Bloom amount</span><span class="val num" id="bloomVal"></span></span><input type="range" id="bloom" min="0" max="24" step="1" title="Bloom amount (dB)"></label>
+    <label class="check" title="Draw reflection paths and rays on the plan"><input type="checkbox" id="showPaths" checked> Show reflection paths</label>
+    <label class="check" title="Draw sample ray paths (late tail)"><input type="checkbox" id="showRays"> Show rays</label>
+  </section>
+</aside>
+
+<footer>
+  <section>
+    <h3>Echogram <span class="muted" id="echoInfo"></span><span class="spacer"></span>
+      <span class="seg"><button id="zoomEarly" class="on" title="Show the first 300 ms">300 ms</button><button id="zoomFull" title="Show the whole IR">Full</button></span></h3>
+    <canvas id="echo" title="Arrival time vs level: image-source taps (stems) and IR energy envelope; dashed line = early/late transition"></canvas>
+  </section>
+  <section>
+    <h3>Decay time RT60 <span class="muted">(s; measured from the IR vs estimates)</span></h3>
+    <table class="rt" id="rtTable" title="RT60 per octave band"></table>
+    <div class="note" id="rtNote"></div>
+  </section>
+  <section class="stack">
+    <h3>A / B compare</h3>
+    <div style="display:flex; gap:6px; align-items:center">
+      <span class="seg"><button id="slotA" class="on" title="Edit and hear room A">A</button><button id="slotB" title="Edit and hear room B">B</button></span>
+      <button id="copyAB" title="Copy the active room into the other slot">Copy to other</button>
+    </div>
+    <h3 style="margin-top:10px">Export impulse response</h3>
+    <label class="row" title="Sample rate of the exported WAV">Sample rate <select id="exportRate" title="Export sample rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option></select></label>
+    <label class="check" title="Off: fixed level (direct sound at 1 m = 0.25) so IRs of different rooms match. On: peak at −1 dBFS."><input type="checkbox" id="normalise"> Normalise to −1 dBFS</label>
+    <label class="check" title="Include the direct sound in the IR (turn off if you run the dry signal separately)"><input type="checkbox" id="includeDirect" checked> Include direct sound</label>
+    <button id="exportBtn" class="primary" title="Render at full quality and download a stereo 32-bit float WAV">Export WAV</button>
+    <span class="note" id="exportNote"></span>
+  </section>
+</footer>
+
+<script type="text/plain" id="engine-src">
+"use strict";
+/* =====================================================================
+   ENGINE — pure functions, no DOM. Runs in the Web Worker (Blob URL),
+   on the main thread (for Sabine, test sounds, WAV) and in Node tests.
+   ===================================================================== */
+var Engine = (function () {
+
+const C = 343;                                   // speed of sound, m/s (20 °C)
+const BANDS = [125, 250, 500, 1000, 2000, 4000]; // octave band centres, Hz
+const NB = 6;
+// Air absorption energy coefficient m (1/m) at 20 °C, 50 % RH (approx. ISO 9613-1, dB/km ÷ 4343)
+const AIR_M = [0.0001, 0.0002, 0.0005, 0.0009, 0.0023, 0.0076];
+const MAX_IR = 12;            // s, hard cap on IR length
+const ENERGY_CAP = 1000;      // Σh² per ear (direct sound at 1 m = 1), only when α<0 or portals
+const ISM_BUDGET = 60000;     // max image-source tree nodes after pruning
+const EPS = 1e-9;
+
+/* ------------------------------ Materials ------------------------------ */
+// Absorption α per octave band (125…4k) + scattering. Approximate textbook figures.
+const MATERIALS = {
+  concrete:  { name: 'Concrete (smooth)',          a: [.01, .01, .02, .02, .02, .02], s: .10, color: '#9aa0a6' },
+  brick:     { name: 'Brick (unglazed)',           a: [.03, .03, .03, .04, .05, .07], s: .20, color: '#c0644a' },
+  plaster:   { name: 'Plaster on masonry',         a: [.01, .02, .02, .03, .04, .05], s: .05, color: '#e8e2d0' },
+  glass:     { name: 'Glass (heavy pane)',         a: [.18, .06, .04, .03, .02, .02], s: .05, color: '#a8e6f0' },
+  wood:      { name: 'Wood panel',                 a: [.28, .22, .17, .09, .10, .11], s: .10, color: '#b08050' },
+  carpet:    { name: 'Carpet (heavy, on concrete)', a: [.02, .06, .14, .37, .60, .65], s: .10, color: '#b5739d' },
+  curtain:   { name: 'Curtain (velour, draped)',   a: [.07, .31, .49, .75, .70, .60], s: .40, color: '#8c2f39' },
+  foam:      { name: 'Acoustic foam 50 mm',        a: [.08, .25, .60, .90, .95, .92], s: .20, color: '#5c6b80' },
+  water:     { name: 'Water surface',              a: [.008, .008, .013, .015, .02, .025], s: .05, color: '#2a8fa8' },
+  foliage:   { name: 'Foliage (dense)',            a: [.03, .06, .11, .17, .27, .31], s: .80, color: '#5aa84a' },
+  audience:  { name: 'Audience (upholstered)',     a: [.60, .74, .88, .96, .93, .85], s: .60, color: '#e0884a' },
+  rubber:    { name: 'Rubber (stylised dead)',     a: [.55, .65, .75, .80, .80, .80], s: .30, color: '#7c8f3a' },
+  open:      { name: 'Open (no wall)',             a: [1, 1, 1, 1, 1, 1],             s: 0,   color: '#3a4150' },
+  amplifier: { name: 'Amplifier (impossible)',     a: [-.1, -.1, -.1, -.1, -.1, -.1], s: .30, color: '#e06c75' },
+};
+const MAT_ORDER = Object.keys(MATERIALS);
+function defaultMaterials() { return JSON.parse(JSON.stringify(MATERIALS)); }
+
+/* ------------------------------ Utilities ------------------------------ */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); }
+function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+function cross(ax, ay, bx, by) { return ax * by - ay * bx; }
+function nextPow2(n) { let p = 1; while (p < n) p <<= 1; return p; }
+function hashString(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function now() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }
+
+/* -------------------------------- FFT ---------------------------------- */
+const twiddleCache = new Map();
+function twiddles(n) {
+  let t = twiddleCache.get(n);
+  if (!t) {
+    const c = new Float64Array(n / 2), s = new Float64Array(n / 2);
+    for (let i = 0; i < n / 2; i++) { c[i] = Math.cos(2 * Math.PI * i / n); s[i] = Math.sin(2 * Math.PI * i / n); }
+    t = { c, s }; twiddleCache.set(n, t);
+  }
+  return t;
+}
+// In-place radix-2 complex FFT. inverse=true divides by n.
+function fft(re, im, inverse) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  const { c, s } = twiddles(n);
+  const sg = inverse ? 1 : -1;
+  for (let len = 2; len <= n; len <<= 1) {
+    const half = len >> 1, step = n / len;
+    for (let i = 0; i < n; i += len) {
+      for (let k = 0; k < half; k++) {
+        const wr = c[k * step], wi = sg * s[k * step];
+        const a = i + k, b = a + half;
+        const br = re[b] * wr - im[b] * wi, bi = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - br; im[b] = im[a] - bi;
+        re[a] += br; im[a] += bi;
+      }
+    }
+  }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+
+/* --------------------------- Band partition ---------------------------- */
+// Partition of unity in log2 frequency: raised cosine, crossovers at √2 multiples
+// of band centres, transition ±XO octaves. Σ_b P_b(f) = 1 for every f, so equal band gains give a flat response.
+const XO = 0.3;
+function bandWeight(b, f) {
+  if (f <= 0) return b === 0 ? 1 : 0;
+  const x = Math.log2(f / 125);
+  if (b === 0 && x <= 0) return 1;
+  if (b === NB - 1 && x >= NB - 1) return 1;
+  const d = Math.abs(x - b);                     // distance from centre in octaves
+  if (d <= 0.5 - XO) return 1;
+  if (d >= 0.5 + XO) return 0;
+  const c = Math.cos(Math.PI / 2 * (d - (0.5 - XO)) / (2 * XO));
+  return c * c;                                  // cos² + sin² = 1 across each crossover
+}
+
+/* ------------------------------ Geometry ------------------------------- */
+function signedArea(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+  return a / 2;
+}
+function pointInPoly(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function segCount(sh) { return sh.closed ? sh.points.length : sh.points.length - 1; }
+
+// Resolve material id → {a, s}, honouring the scene's material override.
+function materialResolver(scene) {
+  const mats = scene.mats || MATERIALS;
+  const ov = scene.override && scene.override.mat ? scene.override.mat : null;
+  const get = id => mats[id] || MATERIALS[id] || MATERIALS.concrete;
+  return {
+    wall: id => get(ov || id),
+    floor: () => get(ov && scene.override.floorCeil ? ov : scene.floor),
+    ceil: () => get(ov && scene.override.floorCeil ? ov : scene.ceil),
+  };
+}
+
+// Rigid 2D transform taking a point entering wall A's front to the matching point leaving B's front.
+// Maps (tA, nA) → (s·tB, −nB); s chosen for a proper rotation, flipped by `flip`.
+function portalTransform(A, B, flip) {
+  const oa = Math.sign(cross(A.tx, A.ty, A.nx, A.ny)), ob = Math.sign(cross(B.tx, B.ty, B.nx, B.ny));
+  let s = -oa * ob; if (flip) s = -s;
+  return {
+    mAx: (A.ax + A.bx) / 2, mAy: (A.ay + A.by) / 2, tAx: A.tx, tAy: A.ty, nAx: A.nx, nAy: A.ny,
+    mBx: (B.ax + B.bx) / 2, mBy: (B.ay + B.by) / 2, tBx: B.tx, tBy: B.ty, nBx: B.nx, nBy: B.ny, s,
+  };
+}
+function tPoint(T, x, y) {
+  const dx = x - T.mAx, dy = y - T.mAy;
+  const u = dx * T.tAx + dy * T.tAy, v = dx * T.nAx + dy * T.nAy;
+  return [T.mBx + u * T.s * T.tBx - v * T.nBx, T.mBy + u * T.s * T.tBy - v * T.nBy];
+}
+function tDir(T, x, y) {
+  const u = x * T.tAx + y * T.tAy, v = x * T.nAx + y * T.nAy;
+  return [u * T.s * T.tBx - v * T.nBx, u * T.s * T.tBy - v * T.nBy];
+}
+
+// Flatten the scene into wall records. Front normal: room interior / pillar exterior / polyline left.
+function buildWalls(scene) {
+  const R = materialResolver(scene);
+  const walls = [], byKey = {};
+  for (const sh of scene.shapes) {
+    const pts = sh.points, n = segCount(sh);
+    const sa = sh.closed ? Math.sign(signedArea(pts)) || 1 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      const tx = dx / len, ty = dy / len;
+      let nx = -ty, ny = tx;                     // left normal
+      if (sh.kind === 'room') { nx *= sa; ny *= sa; }
+      else if (sh.kind === 'pillar') { nx *= -sa; ny *= -sa; }
+      const seg = sh.segs[i] || {};
+      const m = R.wall(seg.mat || 'concrete');
+      const D = (seg.disp || 0) / 1000;          // dispersion, s
+      const disp = new Array(NB).fill(0);
+      for (let k = 0; k < NB; k++) disp[k] = D > 0 ? D * (NB - 1 - k) / (NB - 1) : -D * k / (NB - 1);
+      const w = {
+        idx: walls.length, key: sh.id + ':' + i, kind: sh.kind, two: sh.kind === 'polyline',
+        ax: a[0], ay: a[1], bx: b[0], by: b[1], len, tx, ty, nx, ny,
+        alpha: m.a.slice(), scatter: m.s, delay: (seg.delay || 0) / 1000, disp,
+        hasDisp: D !== 0, portal: -1, pgain: 0, T: null,
+      };
+      byKey[w.key] = w.idx; walls.push(w);
+    }
+  }
+  let hasPortal = false;
+  for (const p of scene.portals || []) {
+    const ia = byKey[p.a], ib = byKey[p.b];
+    if (ia === undefined || ib === undefined || ia === ib) continue;
+    const A = walls[ia], B = walls[ib];
+    A.portal = ib; B.portal = ia;
+    A.pgain = B.pgain = clamp(p.gain ?? 0.9, 0, 1);
+    A.T = portalTransform(A, B, p.flip); B.T = portalTransform(B, A, p.flip);
+    hasPortal = true;
+  }
+  return { walls, hasPortal };
+}
+
+// Volume and surfaces for Sabine/Eyring.
+function roomMetrics(scene, walls) {
+  const H = scene.H;
+  let area = 0;
+  const rooms = scene.shapes.filter(s => s.kind === 'room' && s.closed);
+  for (const r of rooms) area += Math.abs(signedArea(r.points));
+  for (const p of scene.shapes) {
+    if (p.kind !== 'pillar' || !p.closed) continue;
+    const c = p.points.reduce((acc, q) => [acc[0] + q[0] / p.points.length, acc[1] + q[1] / p.points.length], [0, 0]);
+    if (rooms.some(r => pointInPoly(c[0], c[1], r.points))) area -= Math.abs(signedArea(p.points));
+  }
+  if (!rooms.length || area <= 0) return null;
+  const R = materialResolver(scene);
+  const V = area * H;
+  const A = new Array(NB).fill(0);
+  let S = 0;
+  for (const w of walls) {
+    const sides = w.kind === 'polyline' ? 2 : 1;
+    const s = w.len * H * sides;
+    S += s;
+    for (let b = 0; b < NB; b++) A[b] += s * (w.portal >= 0 ? 1 - w.pgain * w.pgain : w.alpha[b]);
+  }
+  const fl = R.floor(), ce = R.ceil();
+  S += 2 * area;
+  for (let b = 0; b < NB; b++) A[b] += area * (fl.a[b] + ce.a[b]);
+  return { V, S, A, floorArea: area };
+}
+
+// Sabine T = 0.161 V / (ΣSα + 4mV);  Eyring T = 0.161 V / (−S ln(1−ᾱ) + 4mV)
+function sabine(scene, built) {
+  const walls = (built || buildWalls(scene)).walls;
+  const m = roomMetrics(scene, walls);
+  if (!m) return null;
+  const sab = [], eyr = [];
+  for (let b = 0; b < NB; b++) {
+    const air = 4 * AIR_M[b] * m.V;
+    const d1 = m.A[b] + air;
+    sab.push(d1 > 1e-9 ? 0.161 * m.V / d1 : null);
+    const ab = m.A[b] / m.S;
+    const d2 = ab < 1 ? -m.S * Math.log(1 - ab) + air : Infinity;
+    eyr.push(d2 > 1e-9 && isFinite(d2) ? 0.161 * m.V / d2 : (d2 === Infinity ? 0 : null));
+  }
+  return { V: m.V, S: m.S, A: m.A, sabine: sab, eyring: eyr };
+}
+
+/* --------------------------- Image sources ----------------------------- */
+// Energy factor of one reflection with a bloom budget: amplification (α<0) is allowed while
+// the path's cumulative amplification stays below the budget; after that it absorbs |α|.
+function reflectEnergy(eg, amp, alpha, bloomLin) {
+  for (let b = 0; b < NB; b++) {
+    const a = alpha[b];
+    if (a >= 0) { eg[b] *= (1 - a); continue; }
+    const f = 1 - a;
+    if (amp[b] * f <= bloomLin) { amp[b] *= f; eg[b] *= f; }
+    else eg[b] *= (1 + a);
+  }
+}
+function sideOf(w, x, y) { return (x - w.ax) * w.nx + (y - w.ay) * w.ny; }
+
+// Clip segment A→B (param t∈[t0,t1]) to the half-plane f ≥ 0 where f is linear along it.
+function clipHalf(iv, fA, fB) {
+  if (!iv) return null;
+  const tol = 1e-10;
+  if (fA >= -tol && fB >= -tol) return iv;
+  if (fA < -tol && fB < -tol) return null;
+  const tc = fA / (fA - fB);
+  let t0 = iv[0], t1 = iv[1];
+  if (fA < 0) t0 = Math.max(t0, tc); else t1 = Math.min(t1, tc);
+  return t1 - t0 > 1e-7 ? [t0, t1] : null;
+}
+// Beam = points X reachable from image I through aperture p1p2 (wedge beyond the aperture line).
+function beamFns(I, ap) {
+  const [p1x, p1y, p2x, p2y] = ap;
+  const o = Math.sign(cross(p1x - I[0], p1y - I[1], p2x - I[0], p2y - I[1])) || 1;
+  const s3 = -Math.sign(cross(p2x - p1x, p2y - p1y, I[0] - p1x, I[1] - p1y)) || 1;
+  return [
+    (x, y) => o * cross(p1x - I[0], p1y - I[1], x - I[0], y - I[1]),
+    (x, y) => o * cross(x - I[0], y - I[1], p2x - I[0], p2y - I[1]),
+    (x, y) => s3 * cross(p2x - p1x, p2y - p1y, x - p1x, y - p1y),
+  ];
+}
+function inBeam(fns, x, y) { const tol = -1e-9; return fns[0](x, y) >= tol && fns[1](x, y) >= tol && fns[2](x, y) >= tol; }
+
+// Build the 2D image-source tree (depends only on geometry + source + order).
+// `order` limits reflections; portal hops are counted separately (≤ MAX_HOPS) so that
+// portal loops stay distinct echoes well past the mixing time.
+const MAX_HOPS = 8;
+function buildIsmTree(walls, src, order, bloomLin) {
+  const nodes = [{
+    x: src.x, y: src.y, wall: -1, entry: -1, portal: false, parent: -1, order: 0, hops: 0, ap: null,
+    eg: new Float64Array(NB).fill(1), amp: new Float64Array(NB).fill(1), extra: new Float64Array(NB), special: false,
+  }];
+  let levelStart = 0, orderUsed = 0, limited = false;
+  const hasPortal = walls.some(w => w.portal >= 0);
+  for (let k = 1; k <= order + (hasPortal ? MAX_HOPS : 0); k++) {
+    const levelEnd = nodes.length, added = [];
+    let over = false;
+    for (let pi = levelStart; pi < levelEnd && !over; pi++) {
+      const P = nodes[pi];
+      const I = [P.x, P.y];
+      const fns = P.ap ? beamFns(I, P.ap) : null;
+      for (const w of walls) {
+        if (w.idx === P.wall) continue;
+        const isHop = w.portal >= 0;
+        if (isHop ? P.hops >= MAX_HOPS : P.order >= order) continue;
+        const sd = sideOf(w, I[0], I[1]);
+        if (Math.abs(sd) < 1e-9) continue;
+        const front = sd > 0;
+        if (!front && !w.two) continue;              // one-sided: reflect only from the front
+        // Clip the candidate wall to the parent's beam.
+        let iv = [0, 1];
+        if (fns) {
+          for (const f of fns) { iv = clipHalf(iv, f(w.ax, w.ay), f(w.bx, w.by)); if (!iv) break; }
+          if (!iv) continue;
+        }
+        const ex = w.bx - w.ax, ey = w.by - w.ay;
+        let c1 = [w.ax + ex * iv[0], w.ay + ey * iv[0]], c2 = [w.ax + ex * iv[1], w.ay + ey * iv[1]];
+        const node = {
+          x: 0, y: 0, wall: w.idx, entry: w.idx, portal: false, parent: pi, order: P.order, hops: P.hops, ap: null,
+          eg: Float64Array.from(P.eg), amp: Float64Array.from(P.amp), extra: Float64Array.from(P.extra), special: P.special,
+        };
+        if (w.portal >= 0 && front) {
+          // Portal hop: image = T(I); aperture = T(clipped part of A) on B.
+          const B = walls[w.portal];
+          const ti = tPoint(w.T, I[0], I[1]);
+          c1 = tPoint(w.T, c1[0], c1[1]); c2 = tPoint(w.T, c2[0], c2[1]);
+          node.x = ti[0]; node.y = ti[1]; node.wall = B.idx; node.entry = w.idx; node.portal = true; node.hops++;
+          const g2 = w.pgain * w.pgain;
+          for (let b = 0; b < NB; b++) node.eg[b] *= g2;
+          node.special = true;
+        } else {
+          const nx = front ? w.nx : -w.nx, ny = front ? w.ny : -w.ny, d = Math.abs(sd);
+          node.x = I[0] - 2 * d * nx; node.y = I[1] - 2 * d * ny;
+          reflectEnergy(node.eg, node.amp, w.alpha, bloomLin);
+          node.order++;
+          if (w.delay > 0 || w.hasDisp) node.special = true;
+          for (let b = 0; b < NB; b++) node.extra[b] += w.delay + w.disp[b];
+        }
+        node.ap = [c1[0], c1[1], c2[0], c2[1]];
+        added.push(node);
+        if (levelEnd + added.length > ISM_BUDGET) { over = true; break; }
+      }
+    }
+    if (over) { limited = true; break; }
+    for (const n of added) nodes.push(n);
+    levelStart = levelEnd; orderUsed = k;
+    if (!added.length) break;
+  }
+  return { nodes, orderUsed: limited ? Math.min(order, orderUsed) : order, limited, requested: order };
+}
+
+// Segment P→Q against wall w: returns t along PQ or -1.
+function hitWall(px, py, qx, qy, w, tMin, tMax) {
+  const rx = qx - px, ry = qy - py, ex = w.bx - w.ax, ey = w.by - w.ay;
+  const den = cross(rx, ry, ex, ey);
+  if (Math.abs(den) < 1e-14) return -1;
+  const t = cross(w.ax - px, w.ay - py, ex, ey) / den;
+  const u = cross(w.ax - px, w.ay - py, rx, ry) / den;
+  if (t <= tMin || t >= tMax || u < -1e-9 || u > 1 + 1e-9) return -1;
+  return t;
+}
+function occluded(walls, px, py, qx, qy, ex1, ex2) {
+  for (const w of walls) {
+    if (w.idx === ex1 || w.idx === ex2) continue;
+    if (hitWall(px, py, qx, qy, w, 1e-7, 1 - 1e-7) >= 0) return true;
+  }
+  return false;
+}
+
+// Validate every tree node for this listener; returns plan paths.
+function validatePaths(tree, walls, src, lis) {
+  const out = [];
+  const nodes = tree.nodes;
+  for (let i = 0; i < nodes.length; i++) {
+    const leaf = nodes[i];
+    if (leaf.ap && !inBeam(beamFns([leaf.x, leaf.y], leaf.ap), lis.x, lis.y)) continue;
+    let px = lis.x, py = lis.y, exclude = -1, node = leaf, ok = true;
+    const legs = [];
+    while (node.parent >= 0) {
+      const w = walls[node.wall];
+      const t = hitWall(px, py, node.x, node.y, w, 1e-9, 1);
+      if (t < 0) { ok = false; break; }
+      const qx = px + t * (node.x - px), qy = py + t * (node.y - py);
+      if (occluded(walls, px, py, qx, qy, exclude, node.wall)) { ok = false; break; }
+      legs.push([px, py, qx, qy]);
+      if (node.portal) {
+        const back = walls[node.wall].T;               // B → A
+        const p = tPoint(back, qx, qy); px = p[0]; py = p[1]; exclude = node.entry;
+      } else { px = qx; py = qy; exclude = node.wall; }
+      node = nodes[node.parent];
+    }
+    if (!ok) continue;
+    if (occluded(walls, px, py, src.x, src.y, exclude, -1)) continue;
+    legs.push([px, py, src.x, src.y]);
+    const d = Math.hypot(leaf.x - lis.x, leaf.y - lis.y);
+    out.push({ node: leaf, d, legs, ix: leaf.x, iy: leaf.y });
+  }
+  return out;
+}
+
+// Combine plan paths with floor/ceiling images (separable 2.5D image sources).
+function expandVertical(paths, ctx, order) {
+  const { H, src, lis, floorMat, ceilMat, bloomLin } = ctx;
+  const taps = [];
+  for (const p of paths) {
+    const n2 = p.node.order;
+    for (let nv = 0; nv <= order - n2; nv++) {
+      const seqs = nv === 0 ? [0] : [0, 1];           // 0: floor first, 1: ceiling first
+      for (const first of seqs) {
+        let z = src.z, nf = 0, nc = 0;
+        const eg = Float64Array.from(p.node.eg), amp = Float64Array.from(p.node.amp);
+        for (let i = 0; i < nv; i++) {
+          const floorHit = (i % 2 === 0) === (first === 0);
+          if (floorHit) { z = -z; nf++; reflectEnergy(eg, amp, floorMat.a, bloomLin); }
+          else { z = 2 * H - z; nc++; reflectEnergy(eg, amp, ceilMat.a, bloomLin); }
+        }
+        const dz = z - lis.z;
+        const r = Math.max(Math.hypot(p.d, dz), 0.05);
+        const g = new Float64Array(NB);
+        for (let b = 0; b < NB; b++) g[b] = Math.sqrt(Math.max(eg[b], 0)) / r * Math.exp(-AIR_M[b] * r / 2);
+        const az = Math.atan2(p.iy - lis.y, p.ix - lis.x);
+        const el = Math.atan2(dz, p.d);
+        taps.push({ t: r / C, g, extra: p.node.extra, az, el, special: p.node.special, order: n2 + nv, n2, path: p });
+      }
+    }
+  }
+  return taps;
+}
+
+/* ----------------------------- Ray tracing ----------------------------- */
+// Stochastic ray tracing of band energy into a 1 ms histogram. Energy units match ISM:
+// launch energy 4π/N and detector deposit e·chord/V_d give 1/r² for the free-field direct sound.
+const RR_T0 = 0.4;
+async function traceRays(ctx, opts, hooks) {
+  const { walls, H, src, lis, floorMat, ceilMat, bloomLin } = ctx;
+  const N = opts.rays, tMax = opts.tMax, nb = Math.ceil(tMax * 1000) + 2;
+  const hist = []; for (let b = 0; b < NB; b++) hist.push(new Float64Array(nb));
+  const rng = mulberry32(opts.seed >>> 0);
+  const rd = ctx.rd, rd2 = rd * rd, Vd = 4 / 3 * Math.PI * rd * rd * rd;
+  const e0 = 4 * Math.PI / N;
+  const Nord = opts.ismOrder;
+  const overlay = [];
+  // random rotation for the Fibonacci sphere
+  const qa = rng() * 2 * Math.PI, qb = Math.acos(2 * rng() - 1), qc = rng() * 2 * Math.PI;
+  const ca = Math.cos(qa), sa = Math.sin(qa), cb = Math.cos(qb), sb = Math.sin(qb), cc = Math.cos(qc), sc = Math.sin(qc);
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const e = new Float64Array(NB), amp = new Float64Array(NB), extra = new Float64Array(NB);
+  let firstArrival = Infinity, lastYield = now();
+  const maxDist = tMax * C;
+  let bounces = 0;
+
+  for (let i = 0; i < N; i++) {
+    if ((i & 63) === 0 && hooks && hooks.yield && now() - lastYield > 20) {
+      await hooks.yield(); lastYield = now();
+      if (hooks.aborted && hooks.aborted()) throw { abort: true };
+    }
+    // direction
+    let z0 = 1 - 2 * (i + 0.5) / N, r0 = Math.sqrt(Math.max(0, 1 - z0 * z0)), ph = i * golden;
+    let x0 = r0 * Math.cos(ph), y0 = r0 * Math.sin(ph);
+    // rotate Z(qa) Y(qb) Z(qc)
+    let x1 = ca * x0 - sa * y0, y1 = sa * x0 + ca * y0, z1 = z0;
+    let x2 = cb * x1 + sb * z1, z2 = -sb * x1 + cb * z1, y2 = y1;
+    let dx = cc * x2 - sc * y2, dy = sc * x2 + cc * y2, dz = z2;
+    let x = src.x, y = src.y, z = src.z;
+    for (let b = 0; b < NB; b++) { e[b] = e0; amp[b] = 1; extra[b] = 0; }
+    let dist = 0, spec = true, order = 0, hops = 0, special = false, last = -1, lastPlane = 0, rrDist = RR_T0 * C;
+    const rec = i < 100 ? [[x, y]] : null;
+    for (let bounce = 0; bounce < 4000; bounce++) {
+      // nearest hit
+      let tmin = Infinity, hit = -1, plane = 0;
+      for (let wi = 0; wi < walls.length; wi++) {
+        const w = walls[wi];
+        const ex = w.bx - w.ax, ey = w.by - w.ay;
+        const den = dx * ey - dy * ex;
+        if (den > -1e-14 && den < 1e-14) continue;
+        const ox = w.ax - x, oy = w.ay - y;
+        const t = (ox * ey - oy * ex) / den;
+        if (t <= 1e-9 || t >= tmin) continue;
+        if (wi === last && t < 1e-6) continue;
+        const u = (ox * dy - oy * dx) / den;
+        if (u < 0 || u > 1) continue;
+        tmin = t; hit = wi;
+      }
+      if (dz < 0) { const t = -z / dz; if (t > 1e-9 && t < tmin && lastPlane !== 1) { tmin = t; hit = -1; plane = 1; } }
+      else if (dz > 0) { const t = (H - z) / dz; if (t > 1e-9 && t < tmin && lastPlane !== 2) { tmin = t; hit = -1; plane = 2; } }
+      const escaped = !isFinite(tmin) || tmin > 2000;   // open geometry: last leg runs to the time limit
+      if (escaped) tmin = Math.max(0, maxDist - dist);
+      // detector: closest approach on this leg
+      const wx = lis.x - x, wy = lis.y - y, wz = lis.z - z;
+      const tc = wx * dx + wy * dy + wz * dz;
+      if (tc >= 0 && tc <= tmin) {
+        const h2 = wx * wx + wy * wy + wz * wz - tc * tc;
+        if (h2 < rd2 && !(spec && special && order <= Nord && hops <= MAX_HOPS) && !(order === 0 && !opts.includeDirect)) {
+          const chord = 2 * Math.sqrt(rd2 - h2);
+          const tt = (dist + tc) / C;
+          if (tt < firstArrival) firstArrival = tt;
+          for (let b = 0; b < NB; b++) {
+            const bin = Math.floor((tt + extra[b]) * 1000);
+            if (bin < nb) hist[b][bin] += e[b] * Math.exp(-AIR_M[b] * tc) * chord / Vd;
+          }
+        }
+      }
+      // advance
+      x += dx * tmin; y += dy * tmin; z += dz * tmin; dist += tmin;
+      for (let b = 0; b < NB; b++) e[b] *= Math.exp(-AIR_M[b] * tmin);
+      if (rec && rec.length < 7) rec.push([x, y]);
+      if (dist > maxDist || escaped) break;
+      // Russian roulette: halve the ray population each time the elapsed time doubles,
+      // doubling survivors' energy (unbiased). Late tail cost drops ~7× at 12 s.
+      if (dist > rrDist) {
+        rrDist *= 2;
+        if (rng() < 0.5) break;
+        for (let b = 0; b < NB; b++) e[b] *= 2;
+      }
+      bounces++;
+      let nx, ny, nz, alpha, scat;
+      lastPlane = 0;
+      if (hit >= 0) {
+        const w = walls[hit];
+        const facing = dx * w.nx + dy * w.ny < 0;      // hitting the front side
+        if (w.portal >= 0 && facing) {
+          const B = walls[w.portal];
+          const p = tPoint(w.T, x, y);
+          const u = ((p[0] - B.ax) * B.tx + (p[1] - B.ay) * B.ty) / B.len;
+          if (u >= -1e-6 && u <= 1 + 1e-6) {
+            const d2 = tDir(w.T, dx, dy);
+            x = p[0]; y = p[1]; dx = d2[0]; dy = d2[1];
+            const g2 = w.pgain * w.pgain;
+            for (let b = 0; b < NB; b++) e[b] *= g2;
+            hops++; special = true; last = B.idx;
+            if (rec && rec.length < 7) rec.push(null, [x, y]);
+            if (Math.max(...e) < e0 * 1e-8) break;
+            continue;
+          }
+        }
+        nx = facing ? w.nx : -w.nx; ny = facing ? w.ny : -w.ny; nz = 0;
+        alpha = w.alpha; scat = w.scatter; last = hit;
+        if (w.delay > 0 || w.hasDisp) { special = true; for (let b = 0; b < NB; b++) extra[b] += w.delay + w.disp[b]; }
+      } else {
+        nx = 0; ny = 0; nz = plane === 1 ? 1 : -1;
+        const m = plane === 1 ? floorMat : ceilMat;
+        alpha = m.a; scat = m.s; last = -1; lastPlane = plane;
+      }
+      if (alpha[0] >= 1 && alpha[5] >= 1) break;        // "open": the ray leaves
+      reflectEnergy(e, amp, alpha, bloomLin);
+      order++;
+      if (rng() < scat) {
+        // Lambert (cosine-weighted) direction about the normal
+        const u1 = rng(), u2 = rng(), rr = Math.sqrt(u1), th = 2 * Math.PI * u2;
+        const lx = rr * Math.cos(th), ly = rr * Math.sin(th), lz = Math.sqrt(Math.max(0, 1 - u1));
+        // basis around n
+        let ax_ = Math.abs(nx) > 0.9 ? 0 : 1, ay_ = Math.abs(nx) > 0.9 ? 1 : 0, az_ = 0;
+        let t1x = ay_ * nz - az_ * ny, t1y = az_ * nx - ax_ * nz, t1z = ax_ * ny - ay_ * nx;
+        const tl = Math.hypot(t1x, t1y, t1z); t1x /= tl; t1y /= tl; t1z /= tl;
+        const t2x = ny * t1z - nz * t1y, t2y = nz * t1x - nx * t1z, t2z = nx * t1y - ny * t1x;
+        dx = lx * t1x + ly * t2x + lz * nx; dy = lx * t1y + ly * t2y + lz * ny; dz = lx * t1z + ly * t2z + lz * nz;
+        spec = false;
+      } else {
+        const dn = dx * nx + dy * ny + dz * nz;
+        dx -= 2 * dn * nx; dy -= 2 * dn * ny; dz -= 2 * dn * nz;
+      }
+      let emax = 0; for (let b = 0; b < NB; b++) if (e[b] > emax) emax = e[b];
+      if (emax < e0 * 1e-8) break;
+    }
+    if (rec) overlay.push(rec);
+  }
+  return { hist, firstArrival, overlay, bounces };
+}
+
+/* ------------------------------ Synthesis ------------------------------ */
+const noiseCache = { fs: 0, len: 0, bands: null };
+// Per-ear, per-band noise: white Gaussian noise shaped by √P_b in the frequency domain.
+// Band b has variance = its share of the spectrum, so a flat band level E gives total energy E.
+function getNoise(fs) {
+  const len = 1 << 18;                           // 5.5 s at 48 kHz, read cyclically
+  if (noiseCache.fs === fs && noiseCache.bands) return noiseCache;
+  const rng = mulberry32(0xC0FFEE);
+  const bands = [[], []];
+  const w = new Float64Array(len);
+  for (let ear = 0; ear < 2; ear++) {
+    const re = new Float64Array(len), im = new Float64Array(len);
+    for (let i = 0; i < len; i++) re[i] = gauss(rng);
+    fft(re, im, false);
+    for (let b = 0; b < NB; b++) {
+      const r2 = new Float64Array(len), i2 = new Float64Array(len);
+      for (let k = 0; k <= len / 2; k++) {
+        const f = k * fs / len, g = Math.sqrt(bandWeight(b, f));
+        r2[k] = re[k] * g; i2[k] = im[k] * g;
+        if (k > 0 && k < len / 2) { r2[len - k] = re[len - k] * g; i2[len - k] = im[len - k] * g; }
+      }
+      fft(r2, i2, true);
+      bands[ear].push(Float32Array.from(r2));
+    }
+  }
+  void w;
+  noiseCache.fs = fs; noiseCache.len = len; noiseCache.bands = bands;
+  return noiseCache;
+}
+
+// Smooth the ray histogram (Poisson noise) with a window that widens slowly with time.
+function smoothHist(h) {
+  const n = h.length, cs = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) cs[i + 1] = cs[i] + h[i];
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const hw = i < 1000 ? Math.min(10, 1 + Math.floor(i * 0.02)) : Math.min(40, 10 + Math.floor((i - 1000) * 0.01));
+    const a = Math.max(0, i - hw), b = Math.min(n, i + hw + 1);
+    out[i] = (cs[b] - cs[a]) / (b - a);
+  }
+  return out;
+}
+
+function binaural(az, el) {
+  // lateral angle θ = asin(sin(az)·cos(el)); positive = left
+  const th = Math.asin(clamp(Math.sin(az) * Math.cos(el), -1, 1));
+  const a = 0.0875;
+  const itd = a / C * (Math.abs(th) + Math.sin(Math.abs(th)));   // Woodworth
+  return { th, itd };
+}
+const ILD_DB = [1, 2, 4, 6, 10, 15];
+
+function crossW(t, tc, width) { // 0 before window, 1 after
+  return clamp((t - (tc - width / 2)) / width, 0, 1);
+}
+
+/* ------------------------------ RT60 ---------------------------------- */
+function biquadBP(fs, f0, Q) {
+  const w0 = 2 * Math.PI * f0 / fs, al = Math.sin(w0) / (2 * Q), a0 = 1 + al;
+  return { b0: al / a0, b1: 0, b2: -al / a0, a1: -2 * Math.cos(w0) / a0, a2: (1 - al) / a0 };
+}
+// RBJ low/high-pass biquad
+function biquadLH(fs, f0, Q, high) {
+  const w0 = 2 * Math.PI * f0 / fs, al = Math.sin(w0) / (2 * Q), cw = Math.cos(w0), a0 = 1 + al;
+  const b0 = high ? (1 + cw) / 2 : (1 - cw) / 2, b1 = high ? -(1 + cw) : 1 - cw;
+  return { b0: b0 / a0, b1: b1 / a0, b2: b0 / a0, a1: -2 * cw / a0, a2: (1 - al) / a0 };
+}
+const BW6_Q = [0.5176, 0.7071, 1.9319];     // 6th-order Butterworth sections
+function octaveFilter(x, fs, fc) {
+  let y = x;
+  const lo = fc / Math.SQRT2, hi = Math.min(fc * Math.SQRT2, fs * 0.45);
+  for (const q of BW6_Q) y = biquadRun(y, biquadLH(fs, lo, q, true));
+  for (const q of BW6_Q) y = biquadRun(y, biquadLH(fs, hi, q, false));
+  return y;
+}
+function biquadRun(x, q) {
+  const y = new Float64Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = q.b0 * x[i] + q.b1 * x1 + q.b2 * x2 - q.a1 * y1 - q.a2 * y2;
+    x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+  }
+  return y;
+}
+// Band energy decay by short-time FFT (Hann, 2048 / hop 512) weighted with the same band
+// partition P_b used for synthesis, so neighbouring bands with longer decays do not leak in.
+// → Schroeder backward integration → least-squares slope over −5…−25 dB (T20) or −5…−35 dB (T30).
+function measureRT60(ir, fs) {
+  const NF = 2048, hop = 512, n = ir.length;
+  const frames = Math.max(1, Math.ceil(n / hop));
+  const win = new Float64Array(NF); for (let i = 0; i < NF; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / NF);
+  const W = []; for (let b = 0; b < NB; b++) { const w = new Float64Array(NF / 2 + 1); for (let k = 0; k <= NF / 2; k++) w[k] = bandWeight(b, k * fs / NF); W.push(w); }
+  const E = []; for (let b = 0; b < NB; b++) E.push(new Float64Array(frames));
+  const re = new Float64Array(NF), im = new Float64Array(NF);
+  for (let f = 0; f < frames; f++) {
+    const s0 = f * hop - NF / 2;
+    for (let i = 0; i < NF; i++) { const j = s0 + i; re[i] = j >= 0 && j < n ? ir[j] * win[i] : 0; im[i] = 0; }
+    fft(re, im, false);
+    for (let k = 0; k <= NF / 2; k++) {
+      const p = re[k] * re[k] + im[k] * im[k];
+      if (p === 0) continue;
+      for (let b = 0; b < NB; b++) { const w = W[b][k]; if (w) E[b][f] += p * w; }
+    }
+  }
+  const out = [];
+  for (let b = 0; b < NB; b++) {
+    const edc = new Float64Array(frames);
+    let acc = 0; for (let f = frames - 1; f >= 0; f--) { acc += E[b][f]; edc[f] = acc; }
+    const tot = edc[0];
+    if (!(tot > 0)) { out.push(null); continue; }
+    const db = Array.from(edc, v => 10 * Math.log10(Math.max(v / tot, 1e-30)));
+    const minDb = db.reduce((m, v) => Math.min(m, v), 0);
+    if (minDb > -27) { out.push(null); continue; }
+    const lo = minDb <= -40 ? -35 : -25;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0, cnt = 0;
+    for (let f = 0; f < frames; f++) {
+      if (db[f] <= -5 && db[f] >= lo) { const t = f * hop / fs; sx += t; sy += db[f]; sxx += t * t; sxy += t * db[f]; cnt++; }
+      if (db[f] < lo) break;
+    }
+    if (cnt < 3) { out.push(null); continue; }
+    const slope = (cnt * sxy - sx * sy) / (cnt * sxx - sx * sx);
+    out.push(slope < 0 ? -60 / slope : null);
+  }
+  return out;
+}
+
+/* ------------------------------ Render -------------------------------- */
+const ismCache = { key: '', tree: null };
+
+function prepare(scene, opts) {
+  const built = buildWalls(scene);
+  const R = materialResolver(scene);
+  const H = scene.H;
+  const src = { x: scene.src.x, y: scene.src.y, z: clamp(scene.src.z, 0.01, H - 0.01) };
+  const lis = { x: scene.lis.x, y: scene.lis.y, z: clamp(scene.lis.z, 0.01, H - 0.01), yaw: (scene.lis.yaw || 0) * Math.PI / 180 };
+  const sab = sabine(scene, built);
+  const V = sab ? sab.V : null;
+  const rd = V ? clamp(0.1 * Math.cbrt(V), 0.25, 2) : 0.5;
+  const fl = R.floor(), ce = R.ceil();
+  const hasAmp = built.walls.some(w => w.alpha.some(a => a < 0)) || fl.a.some(a => a < 0) || ce.a.some(a => a < 0);
+  return {
+    walls: built.walls, hasPortal: built.hasPortal, hasAmp, H, src, lis, sab, V, rd,
+    floorMat: fl, ceilMat: ce, bloomLin: Math.pow(10, (opts.bloomDb ?? 12) / 10),
+  };
+}
+
+async function render(scene, opts, hooks) {
+  const T0 = now();
+  opts = Object.assign({ fs: 48000, quality: 'full', order: 3, rays: 8000, bloomDb: 12, includeDirect: true, seed: 1 }, opts);
+  const preview = opts.quality === 'preview';
+  const order = preview ? Math.min(2, opts.order) : opts.order;
+  const rays = preview ? Math.min(1500, opts.rays) : opts.rays;
+  const tMax = preview ? 3 : MAX_IR;
+  const fs = opts.fs;
+  const ctx = prepare(scene, opts);
+  const flags = [];
+
+  // --- Early part: image sources (tree cached per geometry + source + order) ---
+  const geomKey = JSON.stringify([ctx.walls.map(w => [w.ax, w.ay, w.bx, w.by, w.alpha, w.delay, w.disp, w.portal, w.pgain, w.two]),
+    ctx.src.x, ctx.src.y, order, opts.bloomDb]);
+  let tree;
+  if (ismCache.key === geomKey) tree = ismCache.tree;
+  else { tree = buildIsmTree(ctx.walls, ctx.src, order, ctx.bloomLin); ismCache.key = geomKey; ismCache.tree = tree; }
+  if (tree.limited) flags.push('order limited to ' + tree.orderUsed);
+  const N = tree.orderUsed;
+  const paths = validatePaths(tree, ctx.walls, ctx.src, ctx.lis);
+  let taps = expandVertical(paths, ctx, N);
+  if (!opts.includeDirect) taps = taps.filter(t => t.order > 0);
+
+  // --- Mixing time: N·ℓ/c (absolute) is roughly where the order-N image-source set stops
+  // being complete (ℓ = 4V/S, mean free path). Never earlier than just after the first arrival.
+  let t0 = taps.reduce((m, t) => Math.min(m, t.t), Infinity);
+  let tComplete = 0.05;
+  if (ctx.sab) tComplete = clamp(Math.max(N, 1) * (4 * ctx.sab.V / ctx.sab.S) / C, 0.02, 0.15);
+
+  // --- Late part: ray tracing ---
+  const seed = (opts.seed ^ hashString(geomKey)) >>> 0;
+  const rt = await traceRays(ctx, { rays, tMax, seed, ismOrder: N, includeDirect: opts.includeDirect }, hooks);
+  if (!isFinite(t0)) t0 = isFinite(rt.firstArrival) ? rt.firstArrival : 0;
+  const width = Math.max(0.01, 0.4 * tComplete);
+  const tc = Math.max(tComplete, t0 + 0.005 + width / 2);   // crossfade centre (absolute)
+  const tMix = tc - t0;                                     // reported relative to first arrival
+
+  const sm = rt.hist.map(smoothHist);
+  const nbins = sm[0].length;
+  // IR length: envelope 80 dB below peak + 50 ms, or the last tap.
+  let peak = 0; const emax = new Float64Array(nbins);
+  for (let i = 0; i < nbins; i++) { let m = 0; for (let b = 0; b < NB; b++) m = Math.max(m, sm[b][i]); emax[i] = m; if (i / 1000 > tc && m > peak) peak = m; }
+  if (peak === 0) for (let i = 0; i < nbins; i++) peak = Math.max(peak, emax[i]);
+  let lastBin = 0;
+  for (let i = nbins - 1; i >= 0; i--) if (emax[i] > peak * 1e-8) { lastBin = i; break; }
+  let lastTap = 0;
+  for (const t of taps) lastTap = Math.max(lastTap, t.t + Math.max(...t.extra) + 0.002);
+  let len = clamp(Math.max((lastBin + 1) / 1000 + 0.05, lastTap + 0.05), 0.25, tMax);
+  const capped = emax[Math.min(nbins - 1, Math.floor(tMax * 1000) - 1)] > peak * 1e-6 || lastTap + 0.05 > tMax;
+  const nS = Math.ceil(len * fs);
+  const ir = [new Float32Array(nS), new Float32Array(nS)];
+
+  // --- Early synthesis: sparse taps into per-band buffers, zero-phase band filter by FFT ---
+  const G = 4096;
+  let maxS = 0;
+  for (const t of taps) maxS = Math.max(maxS, Math.ceil((t.t + Math.max(...t.extra) + 0.001) * fs));
+  maxS = Math.min(maxS, nS);
+  const L = nextPow2(G + maxS + 4096);
+  const P = []; for (let b = 0; b < NB; b++) { const p = new Float64Array(L / 2 + 1); for (let k = 0; k <= L / 2; k++) p[k] = bandWeight(b, k * fs / L); P.push(p); }
+  const stems = [];
+  const tapPaths = new Map();
+  for (let ear = 0; ear < 2; ear++) {
+    const accR = new Float64Array(L), accI = new Float64Array(L);
+    const bufs = []; for (let b = 0; b < NB; b++) bufs.push(new Float64Array(L));
+    for (const t of taps) {
+      const wE = t.special ? 1 : Math.cos(Math.PI / 2 * crossW(t.t, tc, width));
+      if (wE < 1e-4) continue;
+      const { th, itd } = binaural(t.az - ctx.lis.yaw, t.el);
+      const near = th > 0 ? 0 : 1;                       // 0 = left ear nearer
+      const isNear = ear === near || Math.abs(th) < 1e-9;
+      const dt = Math.abs(th) < 1e-9 ? 0 : (isNear ? -itd / 2 : itd / 2);
+      for (let b = 0; b < NB; b++) {
+        let g = t.g[b] * wE;
+        if (!isNear) g *= Math.pow(10, -ILD_DB[b] * Math.abs(Math.sin(th)) / 20);
+        const s = Math.round((t.t + dt + t.extra[b]) * fs);
+        if (s >= 0 && s < maxS + 1 && G + s < L) bufs[b][G + s] += g;
+      }
+      if (ear === 0) {
+        const lv = t.g[2] * wE;
+        stems.push([t.t + t.extra[2], lv]);
+        const pp = t.path; const prev = tapPaths.get(pp);
+        if (!prev || prev < lv) tapPaths.set(pp, lv);
+      }
+    }
+    for (let b = 0; b < NB; b++) {
+      const re = bufs[b], im = new Float64Array(L);
+      fft(re, im, false);
+      const p = P[b];
+      for (let k = 0; k <= L / 2; k++) {
+        accR[k] += re[k] * p[k]; accI[k] += im[k] * p[k];
+        if (k > 0 && k < L / 2) { accR[L - k] += re[L - k] * p[k]; accI[L - k] += im[L - k] * p[k]; }
+      }
+    }
+    fft(accR, accI, true);
+    const out = ir[ear];
+    for (let i = 0; i < nS && G + i < L; i++) out[i] = accR[G + i];
+  }
+  if (hooks && hooks.yield) { await hooks.yield(); if (hooks.aborted && hooks.aborted()) throw { abort: true }; }
+
+  // --- Late synthesis: band noise shaped by the ray envelopes, crossfaded in at t_mix ---
+  const noise = getNoise(fs);
+  const binS = fs / 1000;
+  for (let ear = 0; ear < 2; ear++) {
+    const out = ir[ear], nz = noise.bands[ear], nl = noise.len;
+    const off = ear * 7919;
+    const amps = sm.map(h => Float64Array.from(h, v => Math.sqrt(Math.max(v, 0) / binS)));
+    const iStart = Math.max(0, Math.floor((tc - width / 2) * fs));
+    for (let i = iStart; i < nS; i++) {
+      const t = i / fs;
+      const wT = Math.sin(Math.PI / 2 * crossW(t, tc, width));
+      const fb = t * 1000 - 0.5, b0 = Math.max(0, Math.floor(fb)), b1 = Math.min(nbins - 1, b0 + 1), fr = clamp(fb - b0, 0, 1);
+      let v = 0;
+      const ni = (i + off) % nl;
+      for (let b = 0; b < NB; b++) {
+        const a = amps[b][b0] * (1 - fr) + amps[b][b1] * fr;
+        if (a !== 0) v += nz[b][ni] * a;
+      }
+      out[i] += v * wT;
+    }
+  }
+
+  // --- Safety: forced fade at the length cap, energy cap, finiteness ---
+  if (capped || preview && len >= tMax - 1e-6) {
+    const fl = Math.min(1, len * 0.3), fsS = Math.floor((len - fl) * fs);
+    for (let ear = 0; ear < 2; ear++) for (let i = fsS; i < nS; i++) { const x = (i - fsS) / (nS - fsS); ir[ear][i] *= 0.5 * (1 + Math.cos(Math.PI * x)); }
+    if (!preview && capped) flags.push('length capped');
+  }
+  let energyL = 0, energyR = 0;
+  for (let i = 0; i < nS; i++) {
+    if (!isFinite(ir[0][i])) ir[0][i] = 0; if (!isFinite(ir[1][i])) ir[1][i] = 0;
+    energyL += ir[0][i] * ir[0][i]; energyR += ir[1][i] * ir[1][i];
+  }
+  if ((ctx.hasAmp || ctx.hasPortal) && Math.max(energyL, energyR) > ENERGY_CAP) {
+    const k = Math.sqrt(ENERGY_CAP / Math.max(energyL, energyR));
+    for (let ear = 0; ear < 2; ear++) for (let i = 0; i < nS; i++) ir[ear][i] *= k;
+    flags.push('energy capped');
+  }
+
+  // --- Analysis for the UI ---
+  const mono = new Float64Array(nS);
+  for (let i = 0; i < nS; i++) mono[i] = 0.5 * (ir[0][i] + ir[1][i]);
+  const rt60 = preview ? null : measureRT60(mono, fs);
+  const echo = new Float32Array(Math.ceil(len * 1000));
+  for (let i = 0; i < nS; i++) echo[Math.floor(i / binS)] += mono[i] * mono[i];
+  let epk = 0; for (const v of echo) epk = Math.max(epk, v);
+  for (let i = 0; i < echo.length; i++) echo[i] = 10 * Math.log10(Math.max(echo[i] / (epk || 1), 1e-12));
+  stems.sort((a, b) => b[1] - a[1]);
+  const stemOut = stems.slice(0, 600);
+  const pathList = [...tapPaths.entries()].sort((a, b) => b[1] - a[1]).slice(0, 300)
+    .map(([p, lv]) => ({ legs: p.legs, order: p.node.order, level: lv, portal: p.node.special }));
+
+  return {
+    irL: ir[0], irR: ir[1], fs, len, quality: opts.quality, rt60,
+    sabine: ctx.sab ? ctx.sab.sabine : null, eyring: ctx.sab ? ctx.sab.eyring : null, V: ctx.V,
+    tMix, t0, crossWidth: width, orderUsed: N, flags, echogram: echo, stems: stemOut, paths: pathList,
+    rays: rt.overlay, tapCount: taps.length, nodeCount: tree.nodes.length, bounces: rt.bounces, ms: now() - T0,
+    energy: [energyL, energyR],
+  };
+}
+
+/* ---------------------------- Test sounds ----------------------------- */
+function normalisePeak(x, db) {
+  let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v));
+  const k = pk > 0 ? Math.pow(10, db / 20) / pk : 0;
+  for (let i = 0; i < x.length; i++) x[i] *= k;
+  return x;
+}
+function testSound(kind, fs) {
+  const rng = mulberry32(12345);
+  let x;
+  if (kind === 'clap') {
+    x = new Float64Array(Math.round(0.12 * fs));
+    const offs = [0, 0.007, 0.0145, 0.023], decays = [0.006, 0.006, 0.007, 0.014];
+    for (let i = 0; i < x.length; i++) {
+      const t = i / fs; let env = 0;
+      for (let k = 0; k < 4; k++) if (t >= offs[k]) env += Math.exp(-(t - offs[k]) / decays[k]) * (k === 3 ? 1 : 0.7);
+      x[i] = gauss(rng) * env;
+    }
+    const q = biquadBP(fs, 1600, 1.0);
+    x = biquadRun(biquadRun(x, q), biquadBP(fs, 2000, 0.8));
+  } else if (kind === 'snare') {
+    x = new Float64Array(Math.round(0.35 * fs));
+    let p1 = 0, p2 = 0, hp = 0, prev = 0;
+    for (let i = 0; i < x.length; i++) {
+      const t = i / fs, drop = 1 + 0.6 * Math.exp(-t / 0.012);
+      p1 += 2 * Math.PI * 185 * drop / fs; p2 += 2 * Math.PI * 330 * drop / fs;
+      const tone = (Math.sin(p1) + 0.6 * Math.sin(p2)) * Math.exp(-t / 0.08);
+      const n = gauss(rng); hp = 0.85 * (hp + n - prev); prev = n;   // one-pole high-pass
+      x[i] = tone + 0.8 * hp * Math.exp(-t / 0.15);
+    }
+  } else if (kind === 'voice') {
+    const dur = 1.6; x = new Float64Array(Math.round(dur * fs));
+    const vowels = [[730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010], [570, 840, 2410]];
+    const src = new Float64Array(x.length);
+    let ph = 0;
+    for (let i = 0; i < x.length; i++) {
+      const t = i / fs;
+      const f0 = 130 + 18 * Math.sin(2 * Math.PI * 0.6 * t) + 3 * Math.sin(2 * Math.PI * 5.5 * t);
+      ph += f0 / fs; if (ph >= 1) ph -= 1;
+      // Rosenberg glottal pulse (open 40 %, closing 16 %), differentiated later by the formants
+      const g = ph < 0.4 ? 0.5 * (1 - Math.cos(Math.PI * ph / 0.4)) : ph < 0.56 ? Math.cos(Math.PI / 2 * (ph - 0.4) / 0.16) : 0;
+      const syl = (t * 4) % 1, env = Math.min(1, syl / 0.08) * Math.min(1, (1 - syl) / 0.25);
+      src[i] = (g - 0.3) * env + 0.01 * gauss(rng) * env;
+    }
+    const segLen = Math.round(fs / 4);
+    for (let s = 0; s * segLen < x.length; s++) {
+      const v = vowels[s % 4];
+      const seg = src.subarray(s * segLen, Math.min(x.length, (s + 1) * segLen));
+      const pad = new Float64Array(seg.length); pad.set(seg);
+      let y = new Float64Array(seg.length);
+      v.forEach((f, k) => { const r = biquadRun(pad, biquadBP(fs, f, f / [80, 90, 120][k])); for (let i = 0; i < y.length; i++) y[i] += r[i] * [1, 0.6, 0.3][k]; });
+      x.set(y, s * segLen);
+    }
+  } else { // sweep: exponential 50 Hz → 16 kHz, 2 s, 10 ms fades
+    const T = 2, f1 = 50, f2 = 16000, k = Math.log(f2 / f1);
+    x = new Float64Array(Math.round(T * fs));
+    for (let i = 0; i < x.length; i++) {
+      const t = i / fs;
+      const fade = Math.min(1, t / 0.01, (T - t) / 0.01);
+      x[i] = Math.sin(2 * Math.PI * f1 * T / k * (Math.exp(t * k / T) - 1)) * fade;
+    }
+  }
+  return Float32Array.from(normalisePeak(x, -1));
+}
+
+
+/* ------------------------------ Presets ------------------------------- */
+function rectPts(x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; } // CCW
+function mkShape(id, kind, points, mats, closed = true) {
+  const n = closed ? points.length : points.length - 1;
+  const segs = [];
+  for (let i = 0; i < n; i++) segs.push({ mat: Array.isArray(mats) ? mats[i] : mats, delay: 0, disp: 0 });
+  return { id, kind, closed, points, segs };
+}
+function baseScene(name, H, floor, ceil, src, lis) {
+  return {
+    app: 'impulse-forge', name, H, floor, ceil,
+    src: { x: src[0], y: src[1], z: 1.5 }, lis: { x: lis[0], y: lis[1], z: 1.5, yaw: lis[2] || 0 },
+    shapes: [], portals: [], override: { mat: null, floorCeil: true }, mats: defaultMaterials(), nextId: 1,
+  };
+}
+function addShape(sc, kind, pts, mats, closed = true) {
+  const sh = mkShape('s' + (sc.nextId++), kind, pts, mats, closed); sc.shapes.push(sh); return sh;
+}
+function pillarPts(cx, cy, w, h) { return rectPts(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2); }
+const PRESETS = {
+  shoebox() {
+    const s = baseScene('Shoebox', 3, 'wood', 'plaster', [1.5, 1.2], [4.2, 2.6, 180]);
+    addShape(s, 'room', rectPts(0, 0, 6, 4), 'plaster'); return s;
+  },
+  apartment() {
+    const s = baseScene('L-shaped apartment', 2.6, 'wood', 'plaster', [6.5, 2], [1.5, 6.5, -45]);
+    // (0,0)(8,0)(8,4)(4,4)(4,8)(0,8): east wall glass, inner wall of the upper wing curtain
+    addShape(s, 'room', [[0, 0], [8, 0], [8, 4], [4, 4], [4, 8], [0, 8]], ['plaster', 'glass', 'plaster', 'curtain', 'plaster', 'plaster']);
+    addShape(s, 'polyline', [[0, 4], [2.9, 4]], 'plaster', false);
+    return s;
+  },
+  stairwell() {
+    const s = baseScene('Stairwell', 15, 'concrete', 'concrete', [1, 0.8], [3.2, 2.2, 90]);
+    addShape(s, 'room', rectPts(0, 0, 4, 3), 'concrete');
+    addShape(s, 'pillar', pillarPts(2, 1.5, 2, 0.3), 'concrete');
+    return s;
+  },
+  tunnel() {
+    const s = baseScene('Tunnel', 4, 'concrete', 'concrete', [10, 2], [30, 2, 180]);
+    addShape(s, 'room', rectPts(0, 0, 80, 4), ['concrete', 'open', 'concrete', 'open']); return s;
+  },
+  cathedral() {
+    const s = baseScene('Cathedral nave', 24, 'wood', 'wood', [52, 9], [20, 9, 0]);
+    addShape(s, 'room', rectPts(0, 0, 60, 18), 'brick');
+    for (const y of [5, 13]) for (let x = 10; x <= 50; x += 8) addShape(s, 'pillar', pillarPts(x, y, 1.2, 1.2), 'brick');
+    return s;
+  },
+  garage() {
+    const s = baseScene('Parking garage', 2.6, 'concrete', 'concrete', [10, 10], [28, 18, 180]);
+    addShape(s, 'room', rectPts(0, 0, 40, 30), ['concrete', 'open', 'concrete', 'concrete']);
+    for (const x of [8, 16, 24, 32]) for (const y of [7.5, 15, 22.5]) addShape(s, 'pillar', pillarPts(x, y, 0.6, 0.6), 'concrete');
+    return s;
+  },
+  rubberCathedral() {
+    const s = PRESETS.cathedral(); s.name = 'Rubber cathedral'; s.override = { mat: 'rubber', floorCeil: true }; return s;
+  },
+  corridor() {
+    const s = baseScene('Infinite corridor', 3, 'carpet', 'plaster', [8, 1.5], [14, 1.5, 180]);
+    const r = addShape(s, 'room', rectPts(0, 0, 30, 3), 'plaster');
+    // segment 1 = east wall (x=30), segment 3 = west wall (x=0)
+    s.portals.push({ a: r.id + ':3', b: r.id + ':1', gain: 0.85, flip: false });
+    return s;
+  },
+};
+const PRESET_ORDER = ['shoebox', 'apartment', 'stairwell', 'tunnel', 'cathedral', 'garage', 'rubberCathedral', 'corridor'];
+const PRESET_NAMES = { shoebox: 'Shoebox', apartment: 'L-shaped apartment', stairwell: 'Stairwell', tunnel: 'Tunnel', cathedral: 'Cathedral nave', garage: 'Parking garage', rubberCathedral: 'Rubber cathedral', corridor: 'Infinite corridor' };
+function preset(id) { return PRESETS[id](); }
+
+/* ------------------------------ WAV ----------------------------------- */
+// RIFF/WAVE, IEEE float (format 3), 32-bit, interleaved, with a 'fact' chunk.
+function encodeWav(chans, fs) {
+  const nc = chans.length, n = chans[0].length, dataBytes = n * nc * 4;
+  const buf = new ArrayBuffer(12 + 26 + 12 + 8 + dataBytes);
+  const v = new DataView(buf);
+  let o = 0;
+  const str = s => { for (let i = 0; i < s.length; i++) v.setUint8(o++, s.charCodeAt(i)); };
+  const u32 = x => { v.setUint32(o, x, true); o += 4; }, u16 = x => { v.setUint16(o, x, true); o += 2; };
+  str('RIFF'); u32(buf.byteLength - 8); str('WAVE');
+  str('fmt '); u32(18); u16(3); u16(nc); u32(fs); u32(fs * nc * 4); u16(nc * 4); u16(32); u16(0);
+  str('fact'); u32(4); u32(n);
+  str('data'); u32(dataBytes);
+  for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) { v.setFloat32(o, chans[c][i], true); o += 4; }
+  return buf;
+}
+
+return {
+  C, BANDS, NB, AIR_M, MAX_IR, ENERGY_CAP, MATERIALS, MAT_ORDER, defaultMaterials,
+  buildWalls, roomMetrics, sabine, buildIsmTree, validatePaths, expandVertical, traceRays, prepare,
+  render, measureRT60, testSound, encodeWav, bandWeight, fft, signedArea, pointInPoly, segCount,
+  tPoint, octaveFilter, preset, PRESET_ORDER, PRESET_NAMES, mkShape, rectPts, pillarPts, mulberry32, gauss, biquadBP, biquadRun, binaural, ILD_DB,
+};
+})();
+
+/* Worker entry: only when running inside a dedicated worker. */
+if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof importScripts === 'function') {
+  let latest = 0;
+  self.onmessage = async (ev) => {
+    const m = ev.data;
+    if (m.type !== 'render') return;
+    if (!m.export) latest = m.jobId;
+    const hooks = m.export ? null : { yield: () => new Promise(r => setTimeout(r, 0)), aborted: () => latest !== m.jobId };
+    try {
+      const r = await Engine.render(m.scene, m.opts, hooks);
+      r.type = 'result'; r.jobId = m.jobId; r.slot = m.slot; r.export = !!m.export;
+      self.postMessage(r, [r.irL.buffer, r.irR.buffer]);
+    } catch (e) {
+      if (e && e.abort) self.postMessage({ type: 'aborted', jobId: m.jobId });
+      else self.postMessage({ type: 'error', jobId: m.jobId, message: String(e && e.stack || e) });
+    }
+  };
+}
+</script>
+
+<script>
+"use strict";
+/* =====================================================================
+   MAIN THREAD — engine bootstrap, state, worker client, audio, renderer,
+   UI and export/storage. The engine source above is shared with the worker.
+   ===================================================================== */
+
+/* ---------------------------- Engine bootstrap ---------------------------- */
+const ENGINE_SRC = document.getElementById('engine-src').textContent;
+const Engine = new Function(ENGINE_SRC + '\nreturn Engine;')();
+const $ = id => document.getElementById(id);
+const BAND_LABELS = ['125', '250', '500', '1k', '2k', '4k'];
+const dB = x => Math.pow(10, x / 20);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const clone = o => JSON.parse(JSON.stringify(o));
+const STORAGE_KEY = 'impulse-forge-v1';
+const SHORT_MAT = { concrete: 'Concrete', brick: 'Brick', plaster: 'Plaster', glass: 'Glass', wood: 'Wood panel', carpet: 'Carpet', curtain: 'Curtain', foam: 'Foam', water: 'Water', foliage: 'Foliage', audience: 'Audience', rubber: 'Rubber', open: 'Open', amplifier: 'Amplifier' };
+const ORDER_COLORS = ['#ffffff', '#5b8def', '#98c379', '#e5c07b', '#d19a66', '#e06c75'];
+
+/* --------------------------------- State --------------------------------- */
+const DEFAULT_SETTINGS = { order: 3, rays: 8000, bloom: 12, wet: 1, vol: 0, loop: 2, sound: 'clap', showPaths: true, showRays: false,
+  exportRate: 48000, normalise: false, includeDirect: true, pillarSize: 0.6 };
+const newSlot = sc => ({ scene: sc, result: null, hist: [], fut: [] });
+const App = {
+  slots: [newSlot(Engine.preset('shoebox')), newSlot(null)], active: 0,
+  settings: { ...DEFAULT_SETTINGS },
+  tool: 'select', brush: 'plaster', sel: new Set(), portalFirst: null, drawing: null, drag: null,
+  view: { scale: 40, ox: 0, oy: 0 }, hoverWall: null, mouse: null, zoomFull: false, space: false, message: '', stats: { preview: 0, full: 0 },
+};
+const S = App.settings;
+const slot = () => App.slots[App.active];
+const scene = () => slot().scene;
+
+function snapshot() { return JSON.stringify(scene()); }
+function pushHistory(snap) {
+  const s = slot(); s.hist.push(snap); if (s.hist.length > 50) s.hist.shift(); s.fut.length = 0;
+}
+// Every discrete scene edit goes through here: snapshot for undo, mutate, re-render.
+function edit(fn) { pushHistory(snapshot()); fn(scene()); changed(); }
+function changed(preview) { refreshUI(); autosave(); requestRender(preview ? 'preview' : 'full'); }
+function undo() {
+  const s = slot(); if (!s.hist.length) return;
+  s.fut.push(snapshot()); s.scene = JSON.parse(s.hist.pop()); App.sel.clear(); changed();
+}
+function redo() {
+  const s = slot(); if (!s.fut.length) return;
+  s.hist.push(snapshot()); s.scene = JSON.parse(s.fut.pop()); App.sel.clear(); changed();
+}
+
+/* ------------------------------ Scene helpers ----------------------------- */
+function shapeById(id) { return scene().shapes.find(s => s.id === id); }
+function wallInfo(key) {
+  const [id, i] = key.split(':'); const sh = shapeById(id); if (!sh) return null;
+  const k = +i, a = sh.points[k], b = sh.points[(k + 1) % sh.points.length];
+  return { sh, i: k, seg: sh.segs[k], a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+}
+function portalOf(key) { return (scene().portals || []).find(p => p.a === key || p.b === key) || null; }
+function removeShape(id) {
+  const sc = scene();
+  sc.shapes = sc.shapes.filter(s => s.id !== id);
+  sc.portals = sc.portals.filter(p => !p.a.startsWith(id + ':') && !p.b.startsWith(id + ':'));
+}
+function addShape(kind, points, closed) {
+  const sc = scene();
+  const sh = Engine.mkShape('s' + (sc.nextId++), kind, points, App.brush, closed);
+  sc.shapes.push(sh); return sh;
+}
+function matName(id) { const m = scene().mats[id] || Engine.MATERIALS[id]; return m ? m.name : id; }
+function matColor(id) { const m = scene().mats[id] || Engine.MATERIALS[id]; return m ? m.color : '#888'; }
+
+/* ------------------------------ Worker client ----------------------------- */
+let worker = null, workerPost, jobSeq = 0, inFlight = null, pending = null, fullTimer = null;
+const lastApplied = [0, 0], exportWaiters = new Map();
+function playbackFs() { return AudioEng.ctx ? AudioEng.ctx.sampleRate : 48000; }
+function makeJob(quality, slotIdx) {
+  return { type: 'render', jobId: ++jobSeq, slot: slotIdx, scene: App.slots[slotIdx].scene,
+    opts: { fs: playbackFs(), quality, order: S.order, rays: S.rays, bloomDb: S.bloom, includeDirect: true, seed: 1 } };
+}
+function startWorker() {
+  try {
+    const url = URL.createObjectURL(new Blob([ENGINE_SRC], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    worker.onmessage = ev => onWorkerMessage(ev.data);
+    worker.onerror = e => { console.error('worker error', e.message); fallbackToMain(); };
+    workerPost = job => worker.postMessage(job);
+  } catch (e) { console.warn('Worker unavailable, rendering on the main thread', e); fallbackToMain(); }
+}
+function fallbackToMain() {
+  worker = null;
+  let latest = 0;
+  workerPost = job => {
+    if (!job.export) latest = job.jobId;
+    setTimeout(async () => {
+      const hooks = job.export ? null : { yield: () => new Promise(r => setTimeout(r, 0)), aborted: () => latest !== job.jobId };
+      try {
+        const r = await Engine.render(job.scene, job.opts, hooks);
+        Object.assign(r, { type: 'result', jobId: job.jobId, slot: job.slot, export: !!job.export });
+        onWorkerMessage(r);
+      } catch (e) { onWorkerMessage(e && e.abort ? { type: 'aborted', jobId: job.jobId } : { type: 'error', jobId: job.jobId, message: String(e) }); }
+    }, 0);
+  };
+}
+function post(job) { inFlight = job; workerPost(job); }
+// Preview renders: one in flight + one pending (latest wins). A full render in flight is superseded at once.
+function sendJob(quality, slotIdx = App.active) {
+  if (!App.slots[slotIdx].scene) return;
+  const job = makeJob(quality, slotIdx);
+  if (inFlight && inFlight.opts.quality === 'preview') { pending = job; return; }
+  post(job);
+}
+function requestRender(kind) {
+  clearTimeout(fullTimer);
+  if (kind === 'preview') { sendJob('preview'); fullTimer = setTimeout(() => sendJob('full'), 250); }
+  else fullTimer = setTimeout(() => sendJob('full'), 20);
+}
+function onWorkerMessage(m) {
+  if (m.export) { const w = exportWaiters.get(m.jobId); if (w) { exportWaiters.delete(m.jobId); w(m); } return; }
+  if (inFlight && m.jobId === inFlight.jobId) inFlight = null;
+  if (m.type === 'result') applyResult(m);
+  else if (m.type === 'error') { console.error(m.message); setMessage('Render error: ' + m.message.split('\n')[0]); }
+  if (!inFlight && pending) { const p = pending; pending = null; post(p); }
+}
+function applyResult(r) {
+  if (r.jobId < lastApplied[r.slot]) return;            // never apply a stale result
+  lastApplied[r.slot] = r.jobId;
+  App.stats[r.quality]++;
+  App.slots[r.slot].result = r;
+  if (r.slot === App.active) { AudioEng.setIR(r); updateAnalysis(); }
+  else updateRtTable();
+}
+
+/* --------------------------------- Audio ---------------------------------- */
+// input (mono downmix) → dry ─────────────────────────────┐
+//                      → convolver(s) → crossfade gains → wet → master (trim·volume) → limiter → out
+const AudioEng = {
+  ctx: null, playing: false, timer: null, nextT: 0, buffers: {}, fileBuf: null, mic: null, micStream: null, srcNodes: [],
+  cur: null, swapping: false, pendingBuf: null, swaps: 0,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.input = ctx.createGain();
+    this.input.channelCount = 1; this.input.channelCountMode = 'explicit'; this.input.channelInterpretation = 'speakers';
+    this.dry = ctx.createGain(); this.wetBus = ctx.createGain(); this.wet = ctx.createGain(); this.master = ctx.createGain();
+    const L = this.limiter = ctx.createDynamicsCompressor();
+    L.threshold.value = -3; L.knee.value = 0; L.ratio.value = 20; L.attack.value = 0.001; L.release.value = 0.1;
+    this.input.connect(this.dry); this.dry.connect(this.master);
+    this.wetBus.connect(this.wet); this.wet.connect(this.master);
+    this.master.connect(L); L.connect(ctx.destination);
+    this.applyMix(); this.applyVol();
+  },
+  applyMix() { if (!this.ctx) return; const t = this.ctx.currentTime; this.wet.gain.setTargetAtTime(Math.sin(S.wet * Math.PI / 2), t, 0.02); this.dry.gain.setTargetAtTime(Math.cos(S.wet * Math.PI / 2), t, 0.02); },
+  // fixed −12 dB monitoring trim keeps ordinary rooms below the limiter
+  applyVol() { if (this.ctx) this.master.gain.setTargetAtTime(dB(S.vol - 12), this.ctx.currentTime, 0.02); },
+  setIR(r) {
+    if (!this.ctx || r.fs !== this.ctx.sampleRate) return;
+    const buf = this.ctx.createBuffer(2, r.irL.length, r.fs);
+    buf.copyToChannel(r.irL, 0); buf.copyToChannel(r.irR, 1);
+    if (this.swapping) this.pendingBuf = buf; else this.swap(buf);
+  },
+  // Fresh ConvolverNode per IR (normalize=false keeps authored levels), equal-power crossfade.
+  swap(buf) {
+    const ctx = this.ctx;
+    const conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 0;
+    this.input.connect(conv); conv.connect(g); g.connect(this.wetBus);
+    const dur = clamp(0.25 * buf.duration, 0.06, 0.5), t = ctx.currentTime + 0.01, N = 64;
+    const up = new Float32Array(N), down = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const x = i / (N - 1); up[i] = Math.sin(x * Math.PI / 2); down[i] = Math.cos(x * Math.PI / 2); }
+    g.gain.setValueCurveAtTime(up, t, dur);
+    const old = this.cur;
+    if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(1, t); old.g.gain.setValueCurveAtTime(down, t, dur); }
+    this.cur = { conv, g }; this.swapping = true; this.swaps++;
+    setTimeout(() => {
+      if (old) { try { this.input.disconnect(old.conv); } catch (e) { /* already gone */ } old.conv.disconnect(); old.g.disconnect(); }
+      this.swapping = false;
+      if (this.pendingBuf) { const p = this.pendingBuf; this.pendingBuf = null; this.swap(p); }
+    }, (dur + 0.05) * 1000);
+  },
+  testBuffer() {
+    if (S.sound === 'file') return this.fileBuf;
+    if (!this.buffers[S.sound]) {
+      const x = Engine.testSound(S.sound, this.ctx.sampleRate);
+      const b = this.ctx.createBuffer(1, x.length, this.ctx.sampleRate); b.copyToChannel(x, 0);
+      this.buffers[S.sound] = b;
+    }
+    return this.buffers[S.sound];
+  },
+  play() {
+    this.init(); this.stop(); this.playing = true;
+    if (S.sound === 'mic') { this.startMic(); }
+    else {
+      this.nextT = this.ctx.currentTime + 0.05;
+      this.timer = setInterval(() => this.tick(), 50); this.tick();
+    }
+    refreshPlay();
+  },
+  // look-ahead scheduler: queue the test sound every loop period
+  tick() {
+    const buf = this.testBuffer(); if (!buf) return;
+    while (this.nextT < this.ctx.currentTime + 0.25) {
+      const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.input); s.start(this.nextT);
+      s.onended = () => { this.srcNodes = this.srcNodes.filter(n => n !== s); };
+      this.srcNodes.push(s);
+      this.nextT += Math.max(S.loop, 0.05);
+    }
+  },
+  stop() {
+    clearInterval(this.timer); this.timer = null;
+    for (const s of this.srcNodes) { try { s.stop(); } catch (e) { /* not started */ } }
+    this.srcNodes = [];
+    this.stopMic(); this.playing = false; refreshPlay();
+  },
+  async startMic() {
+    try {
+      this.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      this.mic = this.ctx.createMediaStreamSource(this.micStream); this.mic.connect(this.input);
+      $('soundNote').textContent = 'Use headphones to avoid feedback.';
+    } catch (e) {
+      $('soundNote').textContent = 'Microphone unavailable (' + (e.name || 'error') + '). Try serving the page over http(s).';
+      this.playing = false; refreshPlay();
+    }
+  },
+  stopMic() {
+    if (this.mic) { this.mic.disconnect(); this.mic = null; }
+    if (this.micStream) { this.micStream.getTracks().forEach(t => t.stop()); this.micStream = null; }
+  },
+  async loadFile(file) {
+    this.init();
+    try {
+      const ab = await file.arrayBuffer();
+      const dec = await this.ctx.decodeAudioData(ab);
+      const n = dec.length, mono = new Float32Array(n);
+      for (let c = 0; c < dec.numberOfChannels; c++) { const d = dec.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / dec.numberOfChannels; }
+      const b = this.ctx.createBuffer(1, n, dec.sampleRate); b.copyToChannel(mono, 0);
+      this.fileBuf = b; $('soundNote').textContent = file.name + ' (' + (n / dec.sampleRate).toFixed(1) + ' s)';
+      if (S.loop < b.duration) { S.loop = Math.min(8, Math.ceil(b.duration * 10) / 10); refreshUI(); }
+      this.play();
+    } catch (e) { $('soundNote').textContent = 'Could not decode that file.'; }
+  },
+};
+function startAudio() {
+  AudioEng.init();
+  $('startOverlay').style.display = 'none';
+  const r = slot().result;
+  if (r && r.fs === AudioEng.ctx.sampleRate) AudioEng.setIR(r); else requestRender('full');
+  AudioEng.play();
+}
+
+/* -------------------------------- Renderer -------------------------------- */
+const plan = $('plan'); const pctx = plan.getContext('2d');
+let planW = 0, planH = 0;
+function resizeCanvas(cv, ctx) {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [r.width, r.height];
+}
+const W2S = (x, y) => [App.view.ox + x * App.view.scale, App.view.oy - y * App.view.scale];
+const S2W = (px, py) => [(px - App.view.ox) / App.view.scale, (App.view.oy - py) / App.view.scale];
+function fitView() {
+  const sc = scene(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const pts = sc.shapes.flatMap(s => s.points).concat([[sc.src.x, sc.src.y], [sc.lis.x, sc.lis.y]]);
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  if (!isFinite(x0)) { x0 = 0; y0 = 0; x1 = 10; y1 = 8; }
+  const bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
+  const s = Math.min((planW - 80) / bw, (planH - 80) / bh);
+  App.view.scale = clamp(s, 2, 400);
+  App.view.ox = planW / 2 - (x0 + bw / 2) * App.view.scale;
+  App.view.oy = planH / 2 + (y0 + bh / 2) * App.view.scale;
+}
+function wallStyle(seg, key) {
+  const sc = scene();
+  const id = sc.override.mat || seg.mat;
+  return { color: matColor(id), amp: (sc.mats[id] || Engine.MATERIALS[id]).a.some(a => a < 0), open: id === 'open',
+    portal: !!portalOf(key), time: (seg.delay || 0) > 0, disp: (seg.disp || 0) !== 0 };
+}
+function strokeWavy(a, b, amp, period) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1) return;
+  const ux = dx / L, uy = dy / L; pctx.beginPath();
+  for (let s = 0; s <= L; s += 2) { const o = amp * Math.sin(s / period * 2 * Math.PI); pctx.lineTo(a[0] + ux * s - uy * o, a[1] + uy * s + ux * o); }
+  pctx.stroke();
+}
+function drawGrid() {
+  const sc = App.view.scale;
+  let step = 0.5; while (step * sc < 14) step *= 2;
+  const [wx0, wy1] = S2W(0, 0), [wx1, wy0] = S2W(planW, planH);
+  pctx.lineWidth = 1;
+  for (let x = Math.floor(wx0 / step) * step; x <= wx1; x += step) {
+    const major = Math.abs(x / (step * 4) - Math.round(x / (step * 4))) < 1e-6;
+    pctx.strokeStyle = major ? '#222837' : '#191e28';
+    const [px] = W2S(x, 0); pctx.beginPath(); pctx.moveTo(Math.round(px) + .5, 0); pctx.lineTo(Math.round(px) + .5, planH); pctx.stroke();
+  }
+  for (let y = Math.floor(wy0 / step) * step; y <= wy1; y += step) {
+    const major = Math.abs(y / (step * 4) - Math.round(y / (step * 4))) < 1e-6;
+    pctx.strokeStyle = major ? '#222837' : '#191e28';
+    const [, py] = W2S(0, y); pctx.beginPath(); pctx.moveTo(0, Math.round(py) + .5); pctx.lineTo(planW, Math.round(py) + .5); pctx.stroke();
+  }
+}
+function drawPaths(r, now) {
+  if (!S.showPaths || !r || !r.paths || !r.paths.length) return;
+  const maxL = r.paths[0].level || 1;
+  pctx.lineWidth = 1.2;
+  const pathsLen = [];
+  for (let i = r.paths.length - 1; i >= 0; i--) {
+    const p = r.paths[i];
+    const a = clamp(1 + 20 * Math.log10(Math.max(p.level, 1e-9) / maxL) / 40, 0.04, 1);
+    pctx.strokeStyle = p.portal ? '#c678dd' : ORDER_COLORS[Math.min(p.order, 5)];
+    pctx.globalAlpha = a * (p.order <= 1 ? 0.9 : 0.6);
+    pctx.beginPath();
+    for (const l of p.legs) { const s0 = W2S(l[2], l[3]), s1 = W2S(l[0], l[1]); pctx.moveTo(s0[0], s0[1]); pctx.lineTo(s1[0], s1[1]); }
+    pctx.stroke();
+  }
+  pctx.globalAlpha = 1;
+  // Pulses travel each path at 1/20 of the speed of sound (legs are stored listener→source).
+  const speed = Engine.C / 20, span = 4;
+  const ph = (now / 1000) % span;
+  for (let i = 0; i < Math.min(80, r.paths.length); i++) {
+    const p = r.paths[i];
+    let d = ph * speed;
+    for (let k = p.legs.length - 1; k >= 0; k--) {
+      const l = p.legs[k], L = Math.hypot(l[0] - l[2], l[1] - l[3]);
+      if (d <= L) {
+        const f = L ? d / L : 0, x = l[2] + (l[0] - l[2]) * f, y = l[3] + (l[1] - l[3]) * f;
+        const s = W2S(x, y);
+        pctx.fillStyle = p.portal ? '#c678dd' : ORDER_COLORS[Math.min(p.order, 5)];
+        pctx.globalAlpha = clamp(1 + 20 * Math.log10(Math.max(p.level, 1e-9) / maxL) / 30, 0.15, 1);
+        pctx.beginPath(); pctx.arc(s[0], s[1], 2.6, 0, 7); pctx.fill();
+        break;
+      }
+      d -= L;
+    }
+    pathsLen.push(0);
+  }
+  pctx.globalAlpha = 1;
+}
+function drawRays(r) {
+  if (!S.showRays || !r || !r.rays) return;
+  pctx.strokeStyle = '#8a93a6'; pctx.globalAlpha = 0.18; pctx.lineWidth = 1;
+  pctx.beginPath();
+  for (const ray of r.rays) {
+    let pen = false;
+    for (const p of ray) { if (!p) { pen = false; continue; } const s = W2S(p[0], p[1]); if (pen) pctx.lineTo(s[0], s[1]); else pctx.moveTo(s[0], s[1]); pen = true; }
+  }
+  pctx.stroke(); pctx.globalAlpha = 1;
+}
+function drawMarker(x, y, color, label) {
+  const [px, py] = W2S(x, y);
+  pctx.fillStyle = color; pctx.strokeStyle = '#12151c'; pctx.lineWidth = 2;
+  pctx.beginPath(); pctx.arc(px, py, 8, 0, 7); pctx.fill(); pctx.stroke();
+  pctx.fillStyle = '#12151c'; pctx.font = 'bold 10px system-ui'; pctx.textAlign = 'center'; pctx.textBaseline = 'middle';
+  pctx.fillText(label, px, py + 0.5);
+}
+function yawHandle() {
+  const sc = scene(), [px, py] = W2S(sc.lis.x, sc.lis.y), a = sc.lis.yaw * Math.PI / 180;
+  return [px + 30 * Math.cos(a), py - 30 * Math.sin(a)];
+}
+function draw(now) {
+  const sc = scene();
+  pctx.clearRect(0, 0, planW, planH);
+  pctx.fillStyle = '#12151c'; pctx.fillRect(0, 0, planW, planH);
+  drawGrid();
+  // room fills
+  for (const sh of sc.shapes) {
+    if (!sh.closed) continue;
+    pctx.beginPath(); sh.points.forEach((p, i) => { const s = W2S(p[0], p[1]); i ? pctx.lineTo(s[0], s[1]) : pctx.moveTo(s[0], s[1]); }); pctx.closePath();
+    pctx.fillStyle = sh.kind === 'pillar' ? '#2a3140' : '#171c27'; pctx.fill();
+  }
+  const r = slot().result;
+  drawRays(r);
+  drawPaths(r, now || performance.now());
+  // walls
+  for (const sh of sc.shapes) {
+    const n = Engine.segCount(sh);
+    for (let i = 0; i < n; i++) {
+      const key = sh.id + ':' + i, a = W2S(...sh.points[i]), b = W2S(...sh.points[(i + 1) % sh.points.length]);
+      const st = wallStyle(sh.segs[i], key);
+      const selected = App.sel.has(key) || App.portalFirst === key;
+      pctx.lineCap = 'round';
+      if (selected || App.hoverWall === key) {
+        pctx.strokeStyle = selected ? '#ffffff' : '#ffffff55'; pctx.lineWidth = selected ? 9 : 8;
+        pctx.beginPath(); pctx.moveTo(...a); pctx.lineTo(...b); pctx.stroke();
+      }
+      pctx.lineWidth = st.open ? 2 : 4;
+      pctx.setLineDash(st.open ? [2, 5] : st.amp ? [8, 4] : []);
+      if (st.amp) { pctx.shadowColor = '#e06c75'; pctx.shadowBlur = 10; }
+      pctx.strokeStyle = st.color;
+      if (st.disp) strokeWavy(a, b, 3, 10); else { pctx.beginPath(); pctx.moveTo(...a); pctx.lineTo(...b); pctx.stroke(); }
+      pctx.shadowBlur = 0; pctx.setLineDash([]);
+      if (st.portal) {
+        pctx.shadowColor = '#c678dd'; pctx.shadowBlur = 12; pctx.strokeStyle = '#c678dd'; pctx.lineWidth = 3; pctx.setLineDash([6, 5]);
+        pctx.beginPath(); pctx.moveTo(...a); pctx.lineTo(...b); pctx.stroke(); pctx.shadowBlur = 0; pctx.setLineDash([]);
+      }
+      if (st.time) {
+        pctx.strokeStyle = '#e5c07b'; pctx.lineWidth = 2; pctx.setLineDash([2, 6]);
+        const nx = b[1] - a[1], ny = a[0] - b[0], L = Math.hypot(nx, ny) || 1, o = 5;
+        pctx.beginPath(); pctx.moveTo(a[0] + nx / L * o, a[1] + ny / L * o); pctx.lineTo(b[0] + nx / L * o, b[1] + ny / L * o); pctx.stroke(); pctx.setLineDash([]);
+      }
+    }
+    if (App.tool === 'select') {
+      pctx.fillStyle = '#d8dee9';
+      for (const p of sh.points) { const s = W2S(...p); pctx.fillRect(s[0] - 2, s[1] - 2, 4, 4); }
+    }
+  }
+  // portal pair labels
+  pctx.font = '10px system-ui'; pctx.textAlign = 'center'; pctx.textBaseline = 'middle';
+  (sc.portals || []).forEach((p, i) => {
+    for (const k of [p.a, p.b]) {
+      const w = wallInfo(k); if (!w) continue;
+      const m = W2S((w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2);
+      pctx.fillStyle = '#c678dd'; pctx.fillRect(m[0] - 9, m[1] - 7, 18, 14);
+      pctx.fillStyle = '#12151c'; pctx.fillText('P' + (i + 1), m[0], m[1] + 0.5);
+    }
+  });
+  // drawing preview
+  if (App.drawing && App.mouse) {
+    const d = App.drawing;
+    pctx.strokeStyle = matColor(App.brush); pctx.lineWidth = 3; pctx.setLineDash([5, 4]);
+    pctx.beginPath();
+    if (d.type === 'wall') { d.points.forEach((p, i) => { const s = W2S(...p); i ? pctx.lineTo(...s) : pctx.moveTo(...s); }); pctx.lineTo(...W2S(...App.mouse.snap)); }
+    else if (d.type === 'rect') { const a = W2S(...d.start), b = W2S(...App.mouse.snap); pctx.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+    pctx.stroke(); pctx.setLineDash([]);
+    if (d.type === 'wall' || d.type === 'rect') {
+      const p = d.type === 'wall' ? d.points[d.points.length - 1] : d.start, q = App.mouse.snap;
+      const txt = d.type === 'wall' ? Math.hypot(q[0] - p[0], q[1] - p[1]).toFixed(2) + ' m' : Math.abs(q[0] - p[0]).toFixed(1) + ' × ' + Math.abs(q[1] - p[1]).toFixed(1) + ' m';
+      const s = W2S(...q); pctx.fillStyle = '#d8dee9'; pctx.font = '11px ui-monospace, monospace'; pctx.textAlign = 'left'; pctx.fillText(txt, s[0] + 10, s[1] - 10);
+    }
+  }
+  if (App.mouse && ['wall', 'shape', 'pillar'].includes(App.tool)) {
+    const s = W2S(...App.mouse.snap); pctx.strokeStyle = '#5b8def'; pctx.lineWidth = 1;
+    pctx.beginPath(); pctx.arc(s[0], s[1], 4, 0, 7); pctx.stroke();
+  }
+  // listener with facing arrow and ears
+  const [lx, ly] = W2S(sc.lis.x, sc.lis.y), [hx, hy] = yawHandle();
+  pctx.strokeStyle = '#5b8def'; pctx.lineWidth = 2; pctx.beginPath(); pctx.moveTo(lx, ly); pctx.lineTo(hx, hy); pctx.stroke();
+  pctx.fillStyle = '#5b8def'; pctx.beginPath(); pctx.arc(hx, hy, 4.5, 0, 7); pctx.fill();
+  const ya = sc.lis.yaw * Math.PI / 180;
+  for (const side of [1, -1]) { const ex = lx + 10 * Math.cos(ya + side * Math.PI / 2), ey = ly - 10 * Math.sin(ya + side * Math.PI / 2); pctx.fillStyle = side > 0 ? '#98c379' : '#e06c75'; pctx.beginPath(); pctx.arc(ex, ey, 2.5, 0, 7); pctx.fill(); }
+  drawMarker(sc.src.x, sc.src.y, '#f0a35e', 'S');
+  drawMarker(sc.lis.x, sc.lis.y, '#5b8def', 'L');
+  // scale bar
+  let m = 1; while (m * App.view.scale < 50) m *= m === 1 ? 2 : 2.5; while (m * App.view.scale > 160) m /= 2;
+  const bx = planW - 20 - m * App.view.scale, by = planH - 16;
+  pctx.strokeStyle = '#8a93a6'; pctx.lineWidth = 2; pctx.beginPath(); pctx.moveTo(bx, by - 4); pctx.lineTo(bx, by); pctx.lineTo(planW - 20, by); pctx.lineTo(planW - 20, by - 4); pctx.stroke();
+  pctx.fillStyle = '#8a93a6'; pctx.font = '11px ui-monospace, monospace'; pctx.textAlign = 'center'; pctx.fillText(+m.toFixed(2) + ' m', bx + m * App.view.scale / 2, by - 9);
+}
+function loop(now) { draw(now); requestAnimationFrame(loop); }
+
+/* -------------------------------- Echogram -------------------------------- */
+const echo = $('echo'); const ectx = echo.getContext('2d'); let echoW = 0, echoH = 0;
+function drawEcho() {
+  ectx.clearRect(0, 0, echoW, echoH);
+  const r = slot().result;
+  const ml = 34, mr = 22, mt = 6, mb = 16, w = echoW - ml - mr, h = echoH - mt - mb;
+  ectx.fillStyle = '#151a23'; ectx.fillRect(ml, mt, w, h);
+  const tSpan = App.zoomFull && r ? r.len : 0.3;
+  const X = t => ml + t / tSpan * w, Y = d => mt + clamp(-d / 80, 0, 1) * h;
+  ectx.font = '10px ui-monospace, monospace'; ectx.fillStyle = '#8a93a6'; ectx.strokeStyle = '#222837'; ectx.lineWidth = 1;
+  ectx.textAlign = 'right'; ectx.textBaseline = 'middle';
+  for (let d = 0; d >= -80; d -= 20) { const y = Y(d); ectx.beginPath(); ectx.moveTo(ml, y + .5); ectx.lineTo(ml + w, y + .5); ectx.stroke(); ectx.fillText(d + '', ml - 4, y); }
+  ectx.textAlign = 'center'; ectx.textBaseline = 'top';
+  const tick = tSpan <= 0.31 ? 0.05 : tSpan <= 2 ? 0.25 : tSpan <= 6 ? 1 : 2;
+  for (let t = 0; t <= tSpan + 1e-9; t += tick) { const x = X(t); ectx.beginPath(); ectx.moveTo(x + .5, mt); ectx.lineTo(x + .5, mt + h); ectx.stroke(); ectx.fillText(tSpan <= 0.31 ? Math.round(t * 1000) + ' ms' : t.toFixed(tick < 1 ? 2 : 0) + ' s', x, mt + h + 3); }
+  if (!r) return;
+  // energy envelope (1 ms bins)
+  const e = r.echogram, n = Math.min(e.length, Math.ceil(tSpan * 1000));
+  ectx.beginPath(); ectx.moveTo(X(0), Y(-80));
+  const stepB = Math.max(1, Math.floor(n / w));
+  for (let i = 0; i < n; i += stepB) { let m = -200; for (let k = i; k < Math.min(n, i + stepB); k++) m = Math.max(m, e[k]); ectx.lineTo(X((i + 0.5) / 1000), Y(m)); }
+  ectx.lineTo(X(n / 1000), Y(-80)); ectx.closePath();
+  ectx.fillStyle = '#5b8def33'; ectx.fill(); ectx.strokeStyle = '#5b8def'; ectx.lineWidth = 1; ectx.stroke();
+  // image-source stems
+  const maxA = r.stems.length ? r.stems[0][1] : 1;
+  ectx.strokeStyle = '#e8e2d0'; ectx.lineWidth = 1;
+  for (const [t, a] of r.stems) {
+    if (t > tSpan) continue;
+    const d = 20 * Math.log10(Math.max(a, 1e-9) / maxA), x = Math.round(X(t)) + .5;
+    ectx.globalAlpha = 0.85; ectx.beginPath(); ectx.moveTo(x, Y(-80)); ectx.lineTo(x, Y(d)); ectx.stroke();
+  }
+  ectx.globalAlpha = 1;
+  // early / late transition (centre of the crossfade)
+  const tm = r.t0 + r.tMix;
+  if (tm <= tSpan) {
+    const x = Math.round(X(tm)) + .5;
+    ectx.strokeStyle = '#e5c07b'; ectx.setLineDash([4, 3]); ectx.beginPath(); ectx.moveTo(x, mt); ectx.lineTo(x, mt + h); ectx.stroke(); ectx.setLineDash([]);
+    ectx.fillStyle = '#e5c07b'; ectx.textAlign = 'left'; ectx.textBaseline = 'top'; ectx.fillText('early | late', x + 4, mt + 2);
+  }
+}
+
+/* ----------------------------------- UI ----------------------------------- */
+const TOOLS = [
+  ['select', 'Select', 'Select walls, drag vertices, source, listener and its facing arrow (V)', 'v'],
+  ['wall', 'Wall', 'Click points. Click the first point to close a room; Enter or double-click ends a partition (W)', 'w'],
+  ['shape', 'Shape', 'Drag to draw a rectangular room (R)', 'r'],
+  ['pillar', 'Pillar', 'Click to place a square pillar (O)', 'o'],
+  ['portal', 'Portal', 'Click wall A, then wall B, to pair them. Click a paired wall to unpair (T)', 't'],
+  ['paint', 'Paint', 'Click walls to apply the current material (B)', 'b'],
+  ['source', 'Source', 'Click to place the sound source (S)', 's'],
+  ['listener', 'Listener', 'Click to place the listener (L)', 'l'],
+  ['erase', 'Erase', 'Click a wall to delete its whole shape (E)', 'e'],
+];
+const HINTS = {
+  select: 'Click a wall to select (Shift adds). Drag S, L, the facing arrow or a vertex. Wheel zooms; Space+drag or middle-drag pans.',
+  wall: 'Click to add points (0.5 m grid, Alt = free, Shift = 15°). Click the first point to close a room. Enter/double-click ends a partition. Esc cancels.',
+  shape: 'Drag a rectangle to create a closed room.',
+  pillar: 'Click to place a pillar.', portal: 'Click wall A, then wall B. Sound entering A leaves from B.',
+  paint: 'Click walls to paint them with the selected material.', source: 'Click to move the source.', listener: 'Click to move the listener.',
+  erase: 'Click a wall to delete its shape.',
+};
+function buildStaticUI() {
+  const tools = $('tools');
+  for (const [id, label, tip] of TOOLS) {
+    const b = document.createElement('button'); b.textContent = label; b.title = tip; b.dataset.tool = id;
+    b.onclick = () => setTool(id); tools.appendChild(b);
+  }
+  const pal = $('palette');
+  for (const id of Engine.MAT_ORDER) {
+    const b = document.createElement('button'); b.className = 'swatch' + (id === 'amplifier' ? ' impossible' : ''); b.dataset.mat = id;
+    b.innerHTML = '<i></i><span></span>'; b.onclick = () => pickMaterial(id); pal.appendChild(b);
+  }
+  const fill = (sel, none) => { sel.innerHTML = (none ? '<option value="">— none —</option>' : '') + Engine.MAT_ORDER.map(id => `<option value="${id}">${Engine.MATERIALS[id].name}</option>`).join(''); };
+  fill($('floorMat')); fill($('ceilMat')); fill($('overrideMat'), true); fill($('editMat'));
+  $('editMat').value = 'plaster';
+  $('preset').innerHTML = '<option value="">Choose…</option>' + Engine.PRESET_ORDER.map(id => `<option value="${id}">${Engine.PRESET_NAMES[id]}</option>`).join('');
+  const me = $('matEditor');
+  BAND_LABELS.concat(['s']).forEach((lab, i) => {
+    const l = document.createElement('label'); l.title = i < 6 ? 'Absorption α at ' + lab + ' Hz' : 'Scattering (0 = mirror, 1 = fully diffuse)';
+    l.innerHTML = `${i < 6 ? 'α ' + lab : 'scatter'}<input type="number" step="0.01" data-i="${i}" title="${l.title}">`;
+    me.appendChild(l);
+  });
+}
+function setTool(id) {
+  App.tool = id; App.drawing = null; App.portalFirst = null;
+  for (const b of $('tools').children) b.classList.toggle('on', b.dataset.tool === id);
+  $('hint').textContent = HINTS[id];
+  plan.style.cursor = id === 'select' ? 'default' : 'crosshair';
+}
+function pickMaterial(id) {
+  App.brush = id;
+  if (App.sel.size) edit(sc => { for (const k of App.sel) { const w = wallInfo(k); if (w) w.seg.mat = id; } });
+  $('editMat').value = id;
+  refreshUI();
+}
+function setMessage(m) { App.message = m; $('hint').textContent = m || HINTS[App.tool]; if (m) setTimeout(() => { if (App.message === m) setMessage(''); }, 5000); }
+function refreshPlay() { $('playBtn').textContent = AudioEng.playing ? 'Stop' : 'Play'; $('playBtn').classList.toggle('on', AudioEng.playing); }
+
+function refreshUI() {
+  const sc = scene();
+  for (const b of $('palette').children) {
+    const m = sc.mats[b.dataset.mat] || Engine.MATERIALS[b.dataset.mat];
+    b.querySelector('i').style.background = m.color; b.querySelector('span').textContent = SHORT_MAT[b.dataset.mat] || m.name.replace(/ \(.*\)/, '');
+    b.title = `${m.name}: α ${m.a.join(' / ')}, scattering ${m.s} (approximate)`;
+    b.classList.toggle('on', b.dataset.mat === App.brush);
+  }
+  $('floorMat').value = sc.floor; $('ceilMat').value = sc.ceil;
+  $('overrideMat').value = sc.override.mat || ''; $('overrideFC').checked = sc.override.floorCeil;
+  const setR = (id, v, txt, vid) => { $(id).value = v; $(vid).textContent = txt; };
+  setR('height', sc.H, sc.H.toFixed(1) + ' m', 'hVal');
+  setR('srcZ', sc.src.z, sc.src.z.toFixed(2) + ' m', 'szVal');
+  setR('lisZ', sc.lis.z, sc.lis.z.toFixed(2) + ' m', 'lzVal');
+  setR('yaw', sc.lis.yaw, Math.round(sc.lis.yaw) + '°', 'yawVal');
+  $('srcZ').max = $('lisZ').max = Math.max(0.2, sc.H - 0.1);
+  setR('loop', S.loop, S.loop.toFixed(1) + ' s', 'loopVal');
+  setR('wet', S.wet, Math.round(S.wet * 100) + ' % wet', 'wetVal');
+  setR('vol', S.vol, (S.vol > 0 ? '+' : '') + S.vol.toFixed(1) + ' dB', 'volVal');
+  setR('rays', S.rays, S.rays.toLocaleString('en-US'), 'raysVal');
+  setR('order', S.order, String(S.order), 'orderVal');
+  setR('bloom', S.bloom, '+' + S.bloom + ' dB', 'bloomVal');
+  $('showPaths').checked = S.showPaths; $('showRays').checked = S.showRays;
+  $('sound').value = S.sound; $('exportRate').value = String(S.exportRate);
+  $('normalise').checked = S.normalise; $('includeDirect').checked = S.includeDirect;
+  $('undo').disabled = !slot().hist.length; $('redo').disabled = !slot().fut.length;
+  $('slotA').classList.toggle('on', App.active === 0); $('slotB').classList.toggle('on', App.active === 1);
+  refreshInspector(); refreshMatEditor();
+}
+function refreshInspector() {
+  const box = $('inspector');
+  const keys = [...App.sel].filter(k => wallInfo(k));
+  if (!keys.length) { box.innerHTML = '<div class="empty">Select a wall (Select tool) to edit its material, time delay, dispersion or portal.</div>'; return; }
+  const w = wallInfo(keys[0]), p = portalOf(keys[0]);
+  const opts = Engine.MAT_ORDER.map(id => `<option value="${id}" ${id === w.seg.mat ? 'selected' : ''}>${matName(id)}</option>`).join('');
+  let html = `<div class="note">${keys.length > 1 ? keys.length + ' walls selected' : w.sh.kind + ' wall · ' + w.len.toFixed(2) + ' m'}</div>
+    <label class="row" title="Wall material">Material <select id="iMat" title="Wall material">${opts}</select></label>
+    <label class="row" title="Time wall: every reflection off this wall arrives this much later (0 = off, 10–2000 ms)">Time delay <span><input type="number" id="iDelay" min="0" max="2000" step="10" value="${w.seg.delay || 0}" title="Extra delay per reflection (ms)"> <span class="muted">ms</span></span></label>
+    <label class="row" title="Dispersive wall: low bands delayed more than high (positive) or the reverse (negative), ±50 ms">Dispersion <span><input type="number" id="iDisp" min="-50" max="50" step="1" value="${w.seg.disp || 0}" title="Dispersion (ms)"> <span class="muted">ms</span></span></label>`;
+  if (p) {
+    const other = wallInfo(p.a === keys[0] ? p.b : p.a);
+    const mismatch = other && Math.abs(other.len - w.len) > 0.01 * Math.max(w.len, other.len);
+    html += `<div class="note" style="color:#c678dd">Portal pair · partner ${other ? other.len.toFixed(2) + ' m' : '?'}</div>
+      <label class="row" title="Fraction of amplitude that passes through the portal per traversal (≤ 1, so portals cannot add energy)">Portal gain <input type="number" id="iPGain" min="0" max="1" step="0.05" value="${p.gain}" title="Portal gain (0–1)"></label>
+      <label class="check" title="Mirror the mapping along the wall"><input type="checkbox" id="iPFlip" ${p.flip ? 'checked' : ''}> Flip mapping</label>
+      <button id="iUnpair" title="Remove this portal pair">Unpair</button>
+      ${mismatch ? '<div class="warnbox">Walls differ in length; hits outside the shorter wall reflect.</div>' : ''}`;
+  }
+  box.innerHTML = html;
+  $('iMat').onchange = e => edit(() => { for (const k of keys) wallInfo(k).seg.mat = e.target.value; });
+  $('iDelay').onchange = e => { let v = clamp(+e.target.value || 0, 0, 2000); if (v > 0 && v < 10) v = 10; edit(() => { for (const k of keys) wallInfo(k).seg.delay = v; }); };
+  $('iDisp').onchange = e => { const v = clamp(+e.target.value || 0, -50, 50); edit(() => { for (const k of keys) wallInfo(k).seg.disp = v; }); };
+  if (p) {
+    $('iPGain').onchange = e => edit(() => { portalOf(keys[0]).gain = clamp(+e.target.value || 0, 0, 1); });
+    $('iPFlip').onchange = e => edit(() => { portalOf(keys[0]).flip = e.target.checked; });
+    $('iUnpair').onclick = () => edit(sc => { sc.portals = sc.portals.filter(q => q !== portalOf(keys[0])); });
+  }
+}
+function refreshMatEditor() {
+  const id = $('editMat').value, m = scene().mats[id];
+  for (const inp of $('matEditor').querySelectorAll('input')) {
+    const i = +inp.dataset.i;
+    if (document.activeElement !== inp) inp.value = i < 6 ? m.a[i] : m.s;
+  }
+}
+function updateBadges(r) {
+  const b = $('badges');
+  b.innerHTML = '';
+  if (!r) return;
+  const add = (t, c, tip) => { const s = document.createElement('span'); s.className = 'badge ' + c; s.textContent = t; s.title = tip; b.appendChild(s); b.appendChild(document.createTextNode(' ')); };
+  add(r.quality, r.quality, r.quality === 'full' ? 'Full-quality render' : 'Quick preview while editing; the full pass follows when you pause');
+  for (const f of r.flags) add(f, 'warn', f === 'energy capped' ? 'Total energy exceeded the safety cap and was scaled down' : f === 'length capped' ? 'The IR reached 12 s and was faded out' : 'The image-source budget limited the order');
+  $('status').textContent = `${r.ms.toFixed(0)} ms · order ${r.orderUsed} · ${r.tapCount} taps · ${r.len.toFixed(2)} s`;
+}
+function fmtT(v) { return v == null ? '—' : v === 0 ? '0' : v < 10 ? v.toFixed(2) : v.toFixed(1); }
+function updateRtTable() {
+  const A = App.slots[0].result, B = App.slots[1].result;
+  const act = slot().result;
+  const rows = [];
+  rows.push('<tr><th>Band (Hz)</th>' + BAND_LABELS.map(b => `<th>${b}</th>`).join('') + '</tr>');
+  const row = (label, arr, tip) => rows.push(`<tr title="${tip}"><td>${label}</td>` + (arr ? arr.map(v => `<td>${fmtT(v)}</td>`).join('') : BAND_LABELS.map(() => '<td>—</td>').join('')) + '</tr>');
+  const lastRt = s => (s.result && s.result.rt60) || s.lastRt || null;
+  if (act && act.rt60) slot().lastRt = act.rt60;
+  row('Measured A', lastRt(App.slots[0]), 'Schroeder decay of room A’s IR (T20/T30)');
+  if (App.slots[1].scene) row('Measured B', lastRt(App.slots[1]), 'Schroeder decay of room B’s IR (T20/T30)');
+  row('Sabine' + (App.slots[1].scene ? ' (' + 'AB'[App.active] + ')' : ''), act && act.sabine, 'Sabine estimate from volume and absorption, incl. air');
+  row('Eyring' + (App.slots[1].scene ? ' (' + 'AB'[App.active] + ')' : ''), act && act.eyring, 'Eyring estimate (better for absorbent rooms)');
+  $('rtTable').innerHTML = rows.join('');
+  void A; void B;
+  $('rtNote').textContent = act ? (act.V ? `V = ${act.V.toFixed(0)} m³ · ` : 'Open geometry: no volume · ') + `transition ${(act.tMix * 1000).toFixed(0)} ms after first arrival · “—” = decay range too short` : '';
+}
+function updateAnalysis() {
+  const r = slot().result;
+  updateBadges(r); updateRtTable(); drawEcho();
+  $('echoInfo').textContent = r ? `${r.stems.length} taps shown` : '';
+}
+
+/* ------------------------------ Interaction ------------------------------- */
+function evPos(e) { const r = plan.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function snapPoint(px, py, e, from) {
+  // endpoint snap (8 px), then 0.5 m grid (Alt = free), Shift = 15° from the previous point
+  for (const sh of scene().shapes) for (const p of sh.points) { const s = W2S(...p); if (Math.hypot(s[0] - px, s[1] - py) < 8) return [p[0], p[1]]; }
+  let [x, y] = S2W(px, py);
+  if (e.shiftKey && from) {
+    const dx = x - from[0], dy = y - from[1], L = Math.hypot(dx, dy), a = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+    const Ls = e.altKey ? L : Math.round(L * 2) / 2;
+    return [from[0] + Ls * Math.cos(a), from[1] + Ls * Math.sin(a)];
+  }
+  if (!e.altKey) { x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; }
+  return [x, y];
+}
+function hitWall(px, py) {
+  let best = null, bd = 7;
+  for (const sh of scene().shapes) {
+    const n = Engine.segCount(sh);
+    for (let i = 0; i < n; i++) {
+      const a = W2S(...sh.points[i]), b = W2S(...sh.points[(i + 1) % sh.points.length]);
+      const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+      const t = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / L2, 0, 1);
+      const d = Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+      if (d < bd) { bd = d; best = sh.id + ':' + i; }
+    }
+  }
+  return best;
+}
+function hitHandle(px, py) {
+  const sc = scene(), [hx, hy] = yawHandle();
+  if (Math.hypot(px - hx, py - hy) < 8) return 'yaw';
+  const s = W2S(sc.src.x, sc.src.y), l = W2S(sc.lis.x, sc.lis.y);
+  if (Math.hypot(px - s[0], py - s[1]) < 10) return 'src';
+  if (Math.hypot(px - l[0], py - l[1]) < 10) return 'lis';
+  return null;
+}
+function hitVertex(px, py) {
+  for (const sh of scene().shapes) for (let i = 0; i < sh.points.length; i++) { const s = W2S(...sh.points[i]); if (Math.hypot(s[0] - px, s[1] - py) < 7) return { id: sh.id, i }; }
+  return null;
+}
+function finishWall(close) {
+  const d = App.drawing; App.drawing = null;
+  if (!d) return;
+  const pts = d.points;
+  if (close && pts.length >= 3) edit(() => addShape('room', pts, true));
+  else if (!close && pts.length >= 2) edit(() => addShape('polyline', pts, false));
+}
+plan.addEventListener('pointerdown', e => {
+  const [px, py] = evPos(e);
+  plan.setPointerCapture(e.pointerId);
+  if (e.button === 1 || App.space) { App.drag = { type: 'pan', px, py, ox: App.view.ox, oy: App.view.oy }; return; }
+  if (e.button !== 0) return;
+  const sc = scene();
+  const handle = App.drawing ? null : hitHandle(px, py);
+  if (handle) { App.drag = { type: handle, snap: snapshot(), moved: false }; return; }
+  const snap = snapPoint(px, py, e, App.drawing && App.drawing.points ? App.drawing.points[App.drawing.points.length - 1] : null);
+  const [wx, wy] = S2W(px, py);
+  switch (App.tool) {
+    case 'select': {
+      const v = hitVertex(px, py);
+      if (v) { App.drag = { type: 'vertex', v, snap: snapshot(), moved: false }; return; }
+      const k = hitWall(px, py);
+      if (k) { if (e.shiftKey) { App.sel.has(k) ? App.sel.delete(k) : App.sel.add(k); } else { App.sel.clear(); App.sel.add(k); } }
+      else if (!e.shiftKey) App.sel.clear();
+      refreshInspector();
+      if (!k) App.drag = { type: 'pan', px, py, ox: App.view.ox, oy: App.view.oy };
+      break;
+    }
+    case 'wall': {
+      if (!App.drawing) { App.drawing = { type: 'wall', points: [snap] }; break; }
+      const pts = App.drawing.points, first = W2S(...pts[0]);
+      if (pts.length >= 3 && Math.hypot(first[0] - px, first[1] - py) < 9) { finishWall(true); break; }
+      const last = pts[pts.length - 1];
+      if (Math.hypot(last[0] - snap[0], last[1] - snap[1]) > 1e-6) pts.push(snap);
+      break;
+    }
+    case 'shape': App.drawing = { type: 'rect', start: snap }; break;
+    case 'pillar': { const h = S.pillarSize / 2; edit(() => addShape('pillar', [[snap[0] - h, snap[1] - h], [snap[0] + h, snap[1] - h], [snap[0] + h, snap[1] + h], [snap[0] - h, snap[1] + h]], true)); break; }
+    case 'portal': {
+      const k = hitWall(px, py); if (!k) break;
+      const p = portalOf(k);
+      if (p) { edit(s => { s.portals = s.portals.filter(q => q !== p); }); App.portalFirst = null; break; }
+      if (!App.portalFirst) { App.portalFirst = k; setMessage('Now click the second wall of the portal pair.'); break; }
+      if (App.portalFirst !== k) {
+        const a = App.portalFirst; App.portalFirst = null;
+        const la = wallInfo(a).len, lb = wallInfo(k).len;
+        edit(s => s.portals.push({ a, b: k, gain: 0.9, flip: false }));
+        if (Math.abs(la - lb) > 0.01 * Math.max(la, lb)) setMessage('Portal walls differ in length; hits outside the shorter wall reflect.');
+        else setMessage('Portal paired.');
+      }
+      break;
+    }
+    case 'paint': { const k = hitWall(px, py); if (k) edit(() => { wallInfo(k).seg.mat = App.brush; }); break; }
+    case 'source': edit(s => { s.src.x = wx; s.src.y = wy; }); break;
+    case 'listener': edit(s => { s.lis.x = wx; s.lis.y = wy; }); break;
+    case 'erase': { const k = hitWall(px, py); if (k) { const id = k.split(':')[0]; App.sel.clear(); edit(() => removeShape(id)); } break; }
+  }
+  void sc;
+});
+plan.addEventListener('pointermove', e => {
+  const [px, py] = evPos(e);
+  const from = App.drawing && App.drawing.points ? App.drawing.points[App.drawing.points.length - 1] : null;
+  App.mouse = { px, py, snap: snapPoint(px, py, e, from) };
+  const d = App.drag;
+  if (!d) {
+    App.hoverWall = ['select', 'paint', 'portal', 'erase'].includes(App.tool) ? hitWall(px, py) : null;
+    const h = hitHandle(px, py);
+    plan.style.cursor = h ? 'grab' : App.tool === 'select' ? (hitVertex(px, py) ? 'move' : 'default') : 'crosshair';
+    return;
+  }
+  const sc = scene(), [wx, wy] = S2W(px, py);
+  if (d.type === 'pan') { App.view.ox = d.ox + px - d.px; App.view.oy = d.oy + py - d.py; return; }
+  if (d.type === 'src') { sc.src.x = wx; sc.src.y = wy; }
+  else if (d.type === 'lis') { sc.lis.x = wx; sc.lis.y = wy; }
+  else if (d.type === 'yaw') { const l = W2S(sc.lis.x, sc.lis.y); sc.lis.yaw = Math.round(Math.atan2(-(py - l[1]), px - l[0]) * 180 / Math.PI); refreshUI(); }
+  else if (d.type === 'vertex') { const sh = shapeById(d.v.id); const p = snapPoint(px, py, { shiftKey: false, altKey: e.altKey }, null); if (sh) sh.points[d.v.i] = [p[0], p[1]]; }
+  d.moved = true;
+  requestRender('preview');
+});
+plan.addEventListener('pointerup', e => {
+  const d = App.drag; App.drag = null;
+  if (d && d.snap && d.moved) { pushHistory(d.snap); changed(); }
+  if (App.drawing && App.drawing.type === 'rect') {
+    const a = App.drawing.start, b = snapPoint(...evPos(e), e, null); App.drawing = null;
+    if (Math.abs(b[0] - a[0]) >= 0.5 && Math.abs(b[1] - a[1]) >= 0.5) {
+      const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      edit(() => addShape('room', [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true));
+    }
+  }
+});
+plan.addEventListener('dblclick', () => { if (App.tool === 'wall' && App.drawing) finishWall(false); });
+plan.addEventListener('pointerleave', () => { App.mouse = null; App.hoverWall = null; });
+plan.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [px, py] = evPos(e), [wx, wy] = S2W(px, py);
+  App.view.scale = clamp(App.view.scale * Math.exp(-e.deltaY * 0.0015), 2, 400);
+  App.view.ox = px - wx * App.view.scale; App.view.oy = py + wy * App.view.scale;
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (typing) return;
+  if (e.key === ' ') { App.space = true; e.preventDefault(); return; }
+  if (e.key === 'Escape') { App.drawing = null; App.portalFirst = null; App.sel.clear(); refreshInspector(); return; }
+  if (e.key === 'Enter' && App.drawing && App.drawing.type === 'wall') { finishWall(false); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && App.sel.size) {
+    const ids = new Set([...App.sel].map(k => k.split(':')[0])); App.sel.clear(); edit(() => ids.forEach(removeShape)); return;
+  }
+  const t = TOOLS.find(x => x[3] === e.key.toLowerCase()); if (t && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(t[0]);
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') App.space = false; });
+
+// Scene sliders: live preview while dragging, one undo step per gesture.
+function bindSceneSlider(id, set) {
+  const el = $(id); let snap = null;
+  el.addEventListener('pointerdown', () => { snap = snapshot(); });
+  el.addEventListener('input', () => { if (!snap) snap = snapshot(); set(scene(), +el.value); refreshUI(); requestRender('preview'); });
+  el.addEventListener('change', () => { if (snap) pushHistory(snap); snap = null; changed(); });
+}
+function bindSetting(id, key, after) {
+  const el = $(id);
+  el.addEventListener('input', () => { S[key] = el.type === 'checkbox' ? el.checked : +el.value; refreshUI(); if (after) after('input'); autosave(); });
+  el.addEventListener('change', () => { if (after) after('change'); });
+}
+function wireUI() {
+  $('startBtn').onclick = startAudio;
+  $('playBtn').onclick = () => { if (!AudioEng.ctx) return startAudio(); AudioEng.playing ? AudioEng.stop() : AudioEng.play(); };
+  $('sound').onchange = e => {
+    S.sound = e.target.value; autosave(); $('soundNote').textContent = '';
+    if (S.sound === 'file' && !AudioEng.fileBuf) { $('soundFile').click(); return; }
+    if (S.sound === 'mic') $('soundNote').textContent = 'Use headphones to avoid feedback.';
+    if (AudioEng.playing) AudioEng.play();
+  };
+  $('soundFile').onchange = e => { const f = e.target.files[0]; if (f) AudioEng.loadFile(f); e.target.value = ''; };
+  bindSetting('loop', 'loop');
+  bindSetting('wet', 'wet', () => AudioEng.applyMix());
+  bindSetting('vol', 'vol', () => AudioEng.applyVol());
+  bindSetting('rays', 'rays', ph => { if (ph === 'change') requestRender('full'); });
+  bindSetting('order', 'order', ph => { if (ph === 'change') requestRender('full'); });
+  bindSetting('bloom', 'bloom', ph => { if (ph === 'change') requestRender('full'); });
+  bindSetting('showPaths', 'showPaths'); bindSetting('showRays', 'showRays');
+  bindSetting('normalise', 'normalise'); bindSetting('includeDirect', 'includeDirect');
+  $('exportRate').onchange = e => { S.exportRate = +e.target.value; autosave(); };
+  bindSceneSlider('height', (sc, v) => { sc.H = v; sc.src.z = Math.min(sc.src.z, v - 0.1); sc.lis.z = Math.min(sc.lis.z, v - 0.1); });
+  bindSceneSlider('srcZ', (sc, v) => { sc.src.z = v; });
+  bindSceneSlider('lisZ', (sc, v) => { sc.lis.z = v; });
+  bindSceneSlider('yaw', (sc, v) => { sc.lis.yaw = v; });
+  $('floorMat').onchange = e => edit(sc => { sc.floor = e.target.value; });
+  $('ceilMat').onchange = e => edit(sc => { sc.ceil = e.target.value; });
+  $('overrideMat').onchange = e => edit(sc => { sc.override.mat = e.target.value || null; });
+  $('overrideFC').onchange = e => edit(sc => { sc.override.floorCeil = e.target.checked; });
+  $('editMat').onchange = () => refreshMatEditor();
+  $('matEditor').addEventListener('change', e => {
+    const i = +e.target.dataset.i, id = $('editMat').value;
+    const v = i < 6 ? clamp(+e.target.value || 0, -0.5, 1) : clamp(+e.target.value || 0, 0, 1);
+    edit(sc => { if (i < 6) sc.mats[id].a[i] = v; else sc.mats[id].s = v; });
+  });
+  $('preset').onchange = e => {
+    const id = e.target.value; if (!id) return;
+    pushHistory(snapshot()); slot().scene = Engine.preset(id); App.sel.clear(); fitView(); changed();
+    e.target.value = '';
+  };
+  $('undo').onclick = undo; $('redo').onclick = redo;
+  $('saveBtn').onclick = saveJson;
+  $('loadBtn').onclick = () => $('loadFile').click();
+  $('loadFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadJsonText(await f.text()); };
+  $('zoomEarly').onclick = () => { App.zoomFull = false; $('zoomEarly').classList.add('on'); $('zoomFull').classList.remove('on'); drawEcho(); };
+  $('zoomFull').onclick = () => { App.zoomFull = true; $('zoomFull').classList.add('on'); $('zoomEarly').classList.remove('on'); drawEcho(); };
+  $('slotA').onclick = () => switchSlot(0); $('slotB').onclick = () => switchSlot(1);
+  $('copyAB').onclick = () => {
+    const other = 1 - App.active;
+    App.slots[other] = newSlot(clone(scene())); App.slots[other].result = null;
+    sendJob('full', other); setMessage('Copied room ' + 'AB'[App.active] + ' to ' + 'AB'[other] + '.'); refreshUI(); updateRtTable(); autosave();
+  };
+  $('exportBtn').onclick = exportWav;
+  new ResizeObserver(() => { [planW, planH] = resizeCanvas(plan, pctx); }).observe(plan);
+  new ResizeObserver(() => { [echoW, echoH] = resizeCanvas(echo, ectx); drawEcho(); }).observe(echo);
+}
+function switchSlot(i) {
+  if (i === App.active) return;
+  if (!App.slots[i].scene) App.slots[i] = newSlot(clone(scene()));
+  App.active = i; App.sel.clear(); App.drawing = null;
+  const r = slot().result;
+  if (r) { AudioEng.setIR(r); updateAnalysis(); } else requestRender('full');
+  if (r && AudioEng.ctx && r.fs !== AudioEng.ctx.sampleRate) requestRender('full');
+  refreshUI(); updateAnalysis(); autosave();
+}
+
+/* ---------------------------- Export / storage ---------------------------- */
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const slug = s => (s || 'room').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'room';
+function renderForExport() {
+  const job = makeJob('full', App.active);
+  job.export = true; job.opts.fs = S.exportRate; job.opts.includeDirect = S.includeDirect;
+  return new Promise(res => { exportWaiters.set(job.jobId, res); workerPost(job); });
+}
+// Fixed level: direct sound at 1 m = 0.25 (−12 dB headroom), consistent across rooms; or peak −1 dBFS.
+function exportScale(r) {
+  if (!S.normalise) return 0.25;
+  let pk = 0; for (const ch of [r.irL, r.irR]) for (let i = 0; i < ch.length; i++) pk = Math.max(pk, Math.abs(ch[i]));
+  return pk > 0 ? dB(-1) / pk : 1;
+}
+async function exportWav() {
+  $('exportBtn').disabled = true; $('exportNote').textContent = 'Rendering…';
+  try {
+    const r = await renderForExport();
+    if (r.type !== 'result') throw new Error(r.message || 'render failed');
+    const k = exportScale(r);
+    const L = Float32Array.from(r.irL, v => v * k), R = Float32Array.from(r.irR, v => v * k);
+    const name = `${slug(scene().name)}-${'ab'[App.active]}.wav`;
+    download(new Blob([Engine.encodeWav([L, R], r.fs)], { type: 'audio/wav' }), name);
+    window.__lastExport = { name, fs: r.fs, len: L.length, scale: k };
+    $('exportNote').textContent = `${name} · ${(r.fs / 1000).toFixed(1)} kHz · ${r.len.toFixed(2)} s`;
+  } catch (e) { $('exportNote').textContent = 'Export failed: ' + e.message; }
+  $('exportBtn').disabled = false;
+}
+function stateForSave() {
+  return { app: 'impulse-forge', version: 1, active: App.active, slots: App.slots.map(s => s.scene), settings: S };
+}
+function saveJson() {
+  download(new Blob([JSON.stringify(stateForSave(), null, 1)], { type: 'application/json' }), slug(scene().name) + '.impulse-forge.json');
+}
+function isNum(v) { return typeof v === 'number' && isFinite(v); }
+function validateScene(sc) {
+  if (!sc || typeof sc !== 'object') throw new Error('scene missing');
+  if (!isNum(sc.H) || sc.H <= 0) throw new Error('bad ceiling height');
+  for (const k of ['src', 'lis']) if (!sc[k] || !isNum(sc[k].x) || !isNum(sc[k].y) || !isNum(sc[k].z)) throw new Error('bad ' + k);
+  if (!Array.isArray(sc.shapes)) throw new Error('shapes missing');
+  for (const sh of sc.shapes) {
+    if (!['room', 'pillar', 'polyline'].includes(sh.kind) || !Array.isArray(sh.points) || !sh.points.every(p => Array.isArray(p) && isNum(p[0]) && isNum(p[1]))) throw new Error('bad shape');
+    if (!Array.isArray(sh.segs) || sh.segs.length !== Engine.segCount(sh)) throw new Error('bad wall list');
+  }
+  const out = clone(sc);
+  out.portals = Array.isArray(sc.portals) ? sc.portals : [];
+  out.override = sc.override || { mat: null, floorCeil: true };
+  out.mats = Object.assign(Engine.defaultMaterials(), sc.mats || {});
+  out.floor = out.mats[sc.floor] ? sc.floor : 'concrete'; out.ceil = out.mats[sc.ceil] ? sc.ceil : 'concrete';
+  out.lis.yaw = isNum(sc.lis.yaw) ? sc.lis.yaw : 0;
+  out.nextId = isNum(sc.nextId) ? sc.nextId : sc.shapes.length + 100;
+  out.name = String(sc.name || 'Room');
+  return out;
+}
+function parseState(text) {
+  const d = JSON.parse(text);
+  if (!d || d.app !== 'impulse-forge' || d.version !== 1 || !Array.isArray(d.slots)) throw new Error('not an Impulse Forge file');
+  return { slots: [validateScene(d.slots[0]), d.slots[1] ? validateScene(d.slots[1]) : null], active: d.active === 1 && d.slots[1] ? 1 : 0, settings: d.settings || {} };
+}
+function applyState(st) {
+  App.slots = [newSlot(st.slots[0]), newSlot(st.slots[1])];
+  App.active = st.active;
+  for (const k of Object.keys(DEFAULT_SETTINGS)) if (typeof st.settings[k] === typeof DEFAULT_SETTINGS[k]) S[k] = st.settings[k];
+  App.sel.clear(); App.drawing = null; lastApplied[0] = lastApplied[1] = jobSeq;
+}
+function loadJsonText(text) {
+  let st;
+  try { st = parseState(text); } catch (e) { setMessage('Could not load: ' + e.message + '. Nothing was changed.'); return false; }
+  applyState(st); fitView(); refreshUI(); updateAnalysis(); requestRender('full');
+  if (App.slots[1 - App.active].scene) sendJob('full', 1 - App.active);
+  autosave(); setMessage('Loaded.'); return true;
+}
+let saveTimer = null;
+function autosave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stateForSave())); } catch (e) { /* storage unavailable */ } }, 300);
+}
+function restoreAutosave() {
+  try { const t = localStorage.getItem(STORAGE_KEY); if (t) { applyState(parseState(t)); return true; } } catch (e) { /* ignore */ }
+  return false;
+}
+
+/* --------------------------------- Boot ----------------------------------- */
+buildStaticUI();
+wireUI();
+restoreAutosave();
+[planW, planH] = resizeCanvas(plan, pctx);
+[echoW, echoH] = resizeCanvas(echo, ectx);
+fitView();
+setTool('select');
+refreshUI(); refreshPlay();
+startWorker();
+requestRender('full');
+if (App.slots[1].scene) sendJob('full', 1);
+requestAnimationFrame(loop);
+// hooks for automated tests
+window.__IF = { App, Engine, AudioEng, edit, undo, redo, loadJsonText, stateForSave, exportWav, renderForExport, switchSlot, setTool, scene };
+</script>
+</body>
+</html>

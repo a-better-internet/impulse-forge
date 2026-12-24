@@ -1,7 +1,7 @@
 # Impulse Forge — SPEC (prototype v0.1, draft)
 
 Source of truth for the build. Brief: `docs/Impulse_Forge_Brief.pdf`. Code/visual rules: `CLAUDE.md`.
-Status: **draft v0.2 (critic's fixes folded in, see §10), awaiting user approval and answers to §8.**
+Status: **v0.2 approved by the user (all §8 defaults accepted). Building.**
 
 ## 1. Goals (from the brief)
 - **Geometry is the interface**: walls, materials, positions are the real controls; every edit is heard within ~1 s.
