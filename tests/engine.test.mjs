@@ -338,7 +338,7 @@ await test('AC22', 'WAV: IEEE float, 2 ch, 32 bit, consistent chunks', () => {
 });
 
 await test('AC27', 'test sounds: finite, −1 dBFS peak, sweep 50 Hz → 16 kHz', () => {
-  const durs = { clap: 0.12, snare: 0.35, voice: 1.6, sweep: 2 };
+  const durs = { clap: 0.12, snare: 0.35, voice: 1.6, sweep: 2, sine: 2 };
   for (const k of Object.keys(durs)) {
     const x = E.testSound(k, FS);
     let pk = 0; for (const v of x) { assert(isFinite(v), k + ' non-finite'); pk = Math.max(pk, Math.abs(v)); }
@@ -353,6 +353,39 @@ await test('AC27', 'test sounds: finite, −1 dBFS peak, sweep 50 Hz → 16 kHz'
   const want0 = mf(0.02, 0.5), want1 = mf(1.9, 1.98);
   assert(Math.abs(f0 / want0 - 1) < 0.05 && Math.abs(f1 / want1 - 1) < 0.05, `sweep ${f0.toFixed(0)} / ${f1.toFixed(0)} Hz`);
   return 'all four sounds ok';
+});
+
+
+await test('R1', 'regression: portal flip invalidates the image-source cache', async () => {
+  const sc = E.preset('corridor');
+  await E.render(sc, { fs: 24000, rays: 1000 });
+  sc.portals[0].flip = true;
+  const warm = await E.render(sc, { fs: 24000, rays: 1000 });
+  await E.render(E.preset('shoebox'), { fs: 24000, rays: 1000 });      // evict
+  const cold = await E.render(sc, { fs: 24000, rays: 1000 });
+  assert(warm.irL.length === cold.irL.length && warm.irL.every((v, i) => v === cold.irL[i]), 'flipped render depends on cache state');
+  return 'warm = cold after flip';
+});
+
+await test('R2', 'regression: "include direct" off keeps portal loop echoes', async () => {
+  const r = await E.render(E.preset('corridor'), { fs: FS, includeDirect: false, rays: 2000 });
+  assert(!r.stems.some(s => Math.abs(s[0] - 6 / E.C) < 2e-4), 'direct sound still present');
+  assert(r.stems.some(s => Math.abs(s[0] - 24 / E.C) < 2e-4), 'axial portal echo at 70 ms missing');
+  return 'direct removed, 70 ms echo kept';
+});
+
+await test('R3', 'regression: unequal portal — the unmapped part of A reflects (ISM)', () => {
+  const sc = E.preset('shoebox');
+  sc.shapes = [E.mkShape('r', 'room', [[0, 0], [10, 0], [10, 2], [10, 4], [0, 4]], 'plaster')];
+  sc.portals = [{ a: 'r:4', b: 'r:1', gain: 0.9, flip: false }];   // west 4 m ↔ east-lower 2 m (maps y 1…3)
+  sc.src = { x: 2, y: 3.6, z: 1.5 }; sc.lis = { x: 2, y: 3.4, z: 1.5, yaw: 0 };
+  const { paths, ctx } = ismTaps(sc, 1);
+  const west = ctx.walls.find(w => w.key === 'r:4').idx;
+  const refl = paths.find(p => p.node.order === 1 && p.node.hops === 0 && p.node.wall === west);
+  assert(refl, 'no reflection off the unmapped upper part of the portal wall');
+  const hitY = refl.legs[0][3];
+  assert(hitY > 3, 'reflection point y=' + hitY.toFixed(2) + ' should be above the mapped band');
+  return 'reflection at y=' + hitY.toFixed(2);
 });
 
 /* ------------------------------------------------------------------------ */

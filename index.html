@@ -92,6 +92,7 @@ table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   <section>
     <h3>Tools</h3>
     <div class="toolgrid" id="tools"></div>
+    <label class="row" title="Side length of new pillars" style="margin-top:6px">Pillar size <span><input type="number" id="pillarSize" min="0.1" max="10" step="0.1" title="Pillar side length (m)"> <span class="muted">m</span></span></label>
   </section>
   <section>
     <h3>Materials <span class="muted">(approx.)</span></h3>
@@ -131,7 +132,7 @@ table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     <label class="row" title="Sound played through the room">Source
       <select id="sound" title="Test sound">
         <option value="clap">Clap</option><option value="snare">Snare</option><option value="voice">Voice-like</option>
-        <option value="sweep">Sine sweep</option><option value="file">Your file…</option><option value="mic">Microphone</option>
+        <option value="sweep">Sine sweep</option><option value="sine">Sine 220 Hz</option><option value="file">Your file…</option><option value="mic">Microphone</option>
       </select></label>
     <input type="file" id="soundFile" accept="audio/*" hidden>
     <div style="display:flex; gap:6px"><button id="playBtn" class="primary" title="Play / stop the looping test sound">Play</button>
@@ -484,8 +485,8 @@ function buildIsmTree(walls, src, order, bloomLin) {
       const fns = P.ap ? beamFns(I, P.ap) : null;
       for (const w of walls) {
         if (w.idx === P.wall) continue;
-        const isHop = w.portal >= 0;
-        if (isHop ? P.hops >= MAX_HOPS : P.order >= order) continue;
+        if (w.portal < 0 && P.order >= order) continue;
+        if (w.portal >= 0 && P.hops >= MAX_HOPS && P.order >= order) continue;
         const sd = sideOf(w, I[0], I[1]);
         if (Math.abs(sd) < 1e-9) continue;
         const front = sd > 0;
@@ -497,30 +498,42 @@ function buildIsmTree(walls, src, order, bloomLin) {
           if (!iv) continue;
         }
         const ex = w.bx - w.ax, ey = w.by - w.ay;
-        let c1 = [w.ax + ex * iv[0], w.ay + ey * iv[0]], c2 = [w.ax + ex * iv[1], w.ay + ey * iv[1]];
-        const node = {
+        const at = t => [w.ax + ex * t, w.ay + ey * t];
+        const mk = () => ({
           x: 0, y: 0, wall: w.idx, entry: w.idx, portal: false, parent: pi, order: P.order, hops: P.hops, ap: null,
           eg: Float64Array.from(P.eg), amp: Float64Array.from(P.amp), extra: Float64Array.from(P.extra), special: P.special,
-        };
-        if (w.portal >= 0 && front) {
-          // Portal hop: image = T(I); aperture = T(clipped part of A) on B.
-          const B = walls[w.portal];
-          const ti = tPoint(w.T, I[0], I[1]);
-          c1 = tPoint(w.T, c1[0], c1[1]); c2 = tPoint(w.T, c2[0], c2[1]);
-          node.x = ti[0]; node.y = ti[1]; node.wall = B.idx; node.entry = w.idx; node.portal = true; node.hops++;
-          const g2 = w.pgain * w.pgain;
-          for (let b = 0; b < NB; b++) node.eg[b] *= g2;
-          node.special = true;
-        } else {
+        });
+        const reflect = (t0, t1) => {
+          if (P.order >= order) return;
+          const node = mk(), c1 = at(t0), c2 = at(t1);
           const nx = front ? w.nx : -w.nx, ny = front ? w.ny : -w.ny, d = Math.abs(sd);
           node.x = I[0] - 2 * d * nx; node.y = I[1] - 2 * d * ny;
           reflectEnergy(node.eg, node.amp, w.alpha, bloomLin);
           node.order++;
           if (w.delay > 0 || w.hasDisp) node.special = true;
           for (let b = 0; b < NB; b++) node.extra[b] += w.delay + w.disp[b];
-        }
-        node.ap = [c1[0], c1[1], c2[0], c2[1]];
-        added.push(node);
+          node.ap = [c1[0], c1[1], c2[0], c2[1]];
+          added.push(node);
+        };
+        if (w.portal >= 0 && front) {
+          // Portal hop on the part of A that maps onto B; the rest of A reflects as a wall (D12).
+          const B = walls[w.portal];
+          const ua = q => { const p = tPoint(B.T, q[0], q[1]); return ((p[0] - w.ax) * w.tx + (p[1] - w.ay) * w.ty) / w.len; };
+          const u0 = clamp(Math.min(ua([B.ax, B.ay]), ua([B.bx, B.by])), 0, 1), u1 = clamp(Math.max(ua([B.ax, B.ay]), ua([B.bx, B.by])), 0, 1);
+          const h0 = Math.max(iv[0], u0), h1 = Math.min(iv[1], u1);
+          if (h1 - h0 > 1e-7 && P.hops < MAX_HOPS) {
+            const node = mk();
+            const ti = tPoint(w.T, I[0], I[1]), c1 = tPoint(w.T, ...at(h0)), c2 = tPoint(w.T, ...at(h1));
+            node.x = ti[0]; node.y = ti[1]; node.wall = B.idx; node.entry = w.idx; node.portal = true; node.hops++;
+            const g2 = w.pgain * w.pgain;
+            for (let b = 0; b < NB; b++) node.eg[b] *= g2;
+            node.special = true;
+            node.ap = [c1[0], c1[1], c2[0], c2[1]];
+            added.push(node);
+          }
+          if (iv[0] < u0 - 1e-7) reflect(iv[0], Math.min(iv[1], u0));
+          if (iv[1] > u1 + 1e-7) reflect(Math.max(iv[0], u1), iv[1]);
+        } else reflect(iv[0], iv[1]);
         if (levelEnd + added.length > ISM_BUDGET) { over = true; break; }
       }
     }
@@ -529,7 +542,8 @@ function buildIsmTree(walls, src, order, bloomLin) {
     levelStart = levelEnd; orderUsed = k;
     if (!added.length) break;
   }
-  return { nodes, orderUsed: limited ? Math.min(order, orderUsed) : order, limited, requested: order };
+  // depthUsed: every path with reflections + hops ≤ depthUsed is in the tree (Infinity if not limited)
+  return { nodes, orderUsed: limited ? Math.min(order, orderUsed) : order, limited, requested: order, depthUsed: limited ? orderUsed : Infinity };
 }
 
 // Segment P→Q against wall w: returns t along PQ or -1.
@@ -564,6 +578,11 @@ function validatePaths(tree, walls, src, lis) {
       const t = hitWall(px, py, node.x, node.y, w, 1e-9, 1);
       if (t < 0) { ok = false; break; }
       const qx = px + t * (node.x - px), qy = py + t * (node.y - py);
+      if (node.ap) {                                   // the hit must lie inside the node's aperture
+        const [a1x, a1y, a2x, a2y] = node.ap, L2 = (a2x - a1x) ** 2 + (a2y - a1y) ** 2;
+        const u = L2 > 0 ? ((qx - a1x) * (a2x - a1x) + (qy - a1y) * (a2y - a1y)) / L2 : 0;
+        if (u < -1e-6 || u > 1 + 1e-6) { ok = false; break; }
+      }
       if (occluded(walls, px, py, qx, qy, exclude, node.wall)) { ok = false; break; }
       legs.push([px, py, qx, qy]);
       if (node.portal) {
@@ -603,7 +622,8 @@ function expandVertical(paths, ctx, order) {
         for (let b = 0; b < NB; b++) g[b] = Math.sqrt(Math.max(eg[b], 0)) / r * Math.exp(-AIR_M[b] * r / 2);
         const az = Math.atan2(p.iy - lis.y, p.ix - lis.x);
         const el = Math.atan2(dz, p.d);
-        taps.push({ t: r / C, g, extra: p.node.extra, az, el, special: p.node.special, order: n2 + nv, n2, path: p });
+        if (g.every(v => v < 1e-12)) continue;          // e.g. paths off "open" walls
+        taps.push({ t: r / C, g, extra: p.node.extra, az, el, special: p.node.special, order: n2 + nv, n2, hops: p.node.hops, path: p });
       }
     }
   }
@@ -673,7 +693,7 @@ async function traceRays(ctx, opts, hooks) {
       const tc = wx * dx + wy * dy + wz * dz;
       if (tc >= 0 && tc <= tmin) {
         const h2 = wx * wx + wy * wy + wz * wz - tc * tc;
-        if (h2 < rd2 && !(spec && special && order <= Nord && hops <= MAX_HOPS) && !(order === 0 && !opts.includeDirect)) {
+        if (h2 < rd2 && !(spec && special && order <= Nord && hops <= MAX_HOPS && order + hops <= opts.ismDepth) && !(order === 0 && hops === 0 && !opts.includeDirect)) {
           const chord = 2 * Math.sqrt(rd2 - h2);
           const tt = (dist + tc) / C;
           if (tt < firstArrival) firstArrival = tt;
@@ -908,7 +928,7 @@ async function render(scene, opts, hooks) {
   const flags = [];
 
   // --- Early part: image sources (tree cached per geometry + source + order) ---
-  const geomKey = JSON.stringify([ctx.walls.map(w => [w.ax, w.ay, w.bx, w.by, w.alpha, w.delay, w.disp, w.portal, w.pgain, w.two]),
+  const geomKey = JSON.stringify([ctx.walls.map(w => [w.ax, w.ay, w.bx, w.by, w.alpha, w.delay, w.disp, w.portal, w.pgain, w.two, w.T ? [w.T.s, w.T.mBx, w.T.mBy] : 0]),
     ctx.src.x, ctx.src.y, order, opts.bloomDb]);
   let tree;
   if (ismCache.key === geomKey) tree = ismCache.tree;
@@ -917,7 +937,7 @@ async function render(scene, opts, hooks) {
   const N = tree.orderUsed;
   const paths = validatePaths(tree, ctx.walls, ctx.src, ctx.lis);
   let taps = expandVertical(paths, ctx, N);
-  if (!opts.includeDirect) taps = taps.filter(t => t.order > 0);
+  if (!opts.includeDirect) taps = taps.filter(t => t.order > 0 || t.hops > 0);
 
   // --- Mixing time: N·ℓ/c (absolute) is roughly where the order-N image-source set stops
   // being complete (ℓ = 4V/S, mean free path). Never earlier than just after the first arrival.
@@ -927,7 +947,7 @@ async function render(scene, opts, hooks) {
 
   // --- Late part: ray tracing ---
   const seed = (opts.seed ^ hashString(geomKey)) >>> 0;
-  const rt = await traceRays(ctx, { rays, tMax, seed, ismOrder: N, includeDirect: opts.includeDirect }, hooks);
+  const rt = await traceRays(ctx, { rays, tMax, seed, ismOrder: N, ismDepth: tree.depthUsed, includeDirect: opts.includeDirect }, hooks);
   if (!isFinite(t0)) t0 = isFinite(rt.firstArrival) ? rt.firstArrival : 0;
   const width = Math.max(0.01, 0.4 * tComplete);
   const tc = Math.max(tComplete, t0 + 0.005 + width / 2);   // crossfade centre (absolute)
@@ -1109,6 +1129,9 @@ function testSound(kind, fs) {
       v.forEach((f, k) => { const r = biquadRun(pad, biquadBP(fs, f, f / [80, 90, 120][k])); for (let i = 0; i < y.length; i++) y[i] += r[i] * [1, 0.6, 0.3][k]; });
       x.set(y, s * segLen);
     }
+  } else if (kind === 'sine') {                     // steady 220 Hz tone (click test for IR swaps)
+    x = new Float64Array(Math.round(2 * fs));
+    for (let i = 0; i < x.length; i++) x[i] = Math.sin(2 * Math.PI * 220 * i / fs);
   } else { // sweep: exponential 50 Hz → 16 kHz, 2 s, 10 ms fades
     const T = 2, f1 = 50, f2 = 16000, k = Math.log(f2 / f1);
     x = new Float64Array(Math.round(T * fs));
@@ -1217,19 +1240,20 @@ return {
 
 /* Worker entry: only when running inside a dedicated worker. */
 if (typeof window === 'undefined' && typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof importScripts === 'function') {
-  let latest = 0;
+  const latest = {};                      // newest job per A/B slot: a newer job aborts only its own slot
   self.onmessage = async (ev) => {
     const m = ev.data;
     if (m.type !== 'render') return;
-    if (!m.export) latest = m.jobId;
-    const hooks = m.export ? null : { yield: () => new Promise(r => setTimeout(r, 0)), aborted: () => latest !== m.jobId };
+    if (!m.export) latest[m.slot] = m.jobId;
+    const hooks = m.export ? null : { yield: () => new Promise(r => setTimeout(r, 0)), aborted: () => latest[m.slot] !== m.jobId };
     try {
       const r = await Engine.render(m.scene, m.opts, hooks);
       r.type = 'result'; r.jobId = m.jobId; r.slot = m.slot; r.export = !!m.export;
       self.postMessage(r, [r.irL.buffer, r.irR.buffer]);
     } catch (e) {
-      if (e && e.abort) self.postMessage({ type: 'aborted', jobId: m.jobId });
-      else self.postMessage({ type: 'error', jobId: m.jobId, message: String(e && e.stack || e) });
+      const base = { jobId: m.jobId, slot: m.slot, export: !!m.export };
+      if (e && e.abort) self.postMessage(Object.assign(base, { type: 'aborted' }));
+      else self.postMessage(Object.assign(base, { type: 'error', message: String(e && e.stack || e) }));
     }
   };
 }
@@ -1250,6 +1274,7 @@ const BAND_LABELS = ['125', '250', '500', '1k', '2k', '4k'];
 const dB = x => Math.pow(10, x / 20);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const clone = o => JSON.parse(JSON.stringify(o));
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const STORAGE_KEY = 'impulse-forge-v1';
 const SHORT_MAT = { concrete: 'Concrete', brick: 'Brick', plaster: 'Plaster', glass: 'Glass', wood: 'Wood panel', carpet: 'Carpet', curtain: 'Curtain', foam: 'Foam', water: 'Water', foliage: 'Foliage', audience: 'Audience', rubber: 'Rubber', open: 'Open', amplifier: 'Amplifier' };
 const ORDER_COLORS = ['#ffffff', '#5b8def', '#98c379', '#e5c07b', '#d19a66', '#e06c75'];
@@ -1262,7 +1287,7 @@ const App = {
   slots: [newSlot(Engine.preset('shoebox')), newSlot(null)], active: 0,
   settings: { ...DEFAULT_SETTINGS },
   tool: 'select', brush: 'plaster', sel: new Set(), portalFirst: null, drawing: null, drag: null,
-  view: { scale: 40, ox: 0, oy: 0 }, hoverWall: null, mouse: null, zoomFull: false, space: false, message: '', stats: { preview: 0, full: 0 },
+  view: { scale: 40, ox: 0, oy: 0 }, hoverWall: null, mouse: null, zoomFull: false, space: false, message: '', stats: { preview: 0, full: 0, log: [] },
 };
 const S = App.settings;
 const slot = () => App.slots[App.active];
@@ -1306,7 +1331,8 @@ function matName(id) { const m = scene().mats[id] || Engine.MATERIALS[id]; retur
 function matColor(id) { const m = scene().mats[id] || Engine.MATERIALS[id]; return m ? m.color : '#888'; }
 
 /* ------------------------------ Worker client ----------------------------- */
-let worker = null, workerPost, jobSeq = 0, inFlight = null, pending = null, fullTimer = null;
+let worker = null, workerPost, jobSeq = 0, fullTimer = null;
+const inFlight = [null, null], pending = [null, null];   // per A/B slot
 const lastApplied = [0, 0], exportWaiters = new Map();
 function playbackFs() { return AudioEng.ctx ? AudioEng.ctx.sampleRate : 48000; }
 function makeJob(quality, slotIdx) {
@@ -1324,25 +1350,27 @@ function startWorker() {
 }
 function fallbackToMain() {
   worker = null;
-  let latest = 0;
+  const latest = {};
   workerPost = job => {
-    if (!job.export) latest = job.jobId;
+    if (!job.export) latest[job.slot] = job.jobId;
     setTimeout(async () => {
-      const hooks = job.export ? null : { yield: () => new Promise(r => setTimeout(r, 0)), aborted: () => latest !== job.jobId };
+      const hooks = job.export ? null : { yield: () => new Promise(r => setTimeout(r, 0)), aborted: () => latest[job.slot] !== job.jobId };
       try {
         const r = await Engine.render(job.scene, job.opts, hooks);
         Object.assign(r, { type: 'result', jobId: job.jobId, slot: job.slot, export: !!job.export });
         onWorkerMessage(r);
-      } catch (e) { onWorkerMessage(e && e.abort ? { type: 'aborted', jobId: job.jobId } : { type: 'error', jobId: job.jobId, message: String(e) }); }
+      } catch (e) { onWorkerMessage(Object.assign({ jobId: job.jobId, slot: job.slot, export: !!job.export }, e && e.abort ? { type: 'aborted' } : { type: 'error', message: String(e) })); }
     }, 0);
   };
 }
-function post(job) { inFlight = job; workerPost(job); }
-// Preview renders: one in flight + one pending (latest wins). A full render in flight is superseded at once.
+function post(job) { inFlight[job.slot] = job; workerPost(job); }
+// Per slot: previews keep one in flight + one pending (latest wins); a newer job supersedes a full
+// render of the same slot at once. Jobs of the other slot are never cancelled.
 function sendJob(quality, slotIdx = App.active) {
   if (!App.slots[slotIdx].scene) return;
   const job = makeJob(quality, slotIdx);
-  if (inFlight && inFlight.opts.quality === 'preview') { pending = job; return; }
+  const cur = inFlight[slotIdx];
+  if (cur && cur.opts.quality === 'preview') { pending[slotIdx] = job; return; }
   post(job);
 }
 function requestRender(kind) {
@@ -1352,15 +1380,17 @@ function requestRender(kind) {
 }
 function onWorkerMessage(m) {
   if (m.export) { const w = exportWaiters.get(m.jobId); if (w) { exportWaiters.delete(m.jobId); w(m); } return; }
-  if (inFlight && m.jobId === inFlight.jobId) inFlight = null;
+  const k = m.slot;
+  if (inFlight[k] && m.jobId === inFlight[k].jobId) inFlight[k] = null;
   if (m.type === 'result') applyResult(m);
   else if (m.type === 'error') { console.error(m.message); setMessage('Render error: ' + m.message.split('\n')[0]); }
-  if (!inFlight && pending) { const p = pending; pending = null; post(p); }
+  if (!inFlight[k] && pending[k]) { const p = pending[k]; pending[k] = null; post(p); }
 }
 function applyResult(r) {
   if (r.jobId < lastApplied[r.slot]) return;            // never apply a stale result
   lastApplied[r.slot] = r.jobId;
   App.stats[r.quality]++;
+  App.stats.log.push([r.slot, r.jobId]); if (App.stats.log.length > 500) App.stats.log.shift();
   App.slots[r.slot].result = r;
   if (r.slot === App.active) { AudioEng.setIR(r); updateAnalysis(); }
   else updateRtTable();
@@ -1449,7 +1479,9 @@ const AudioEng = {
   },
   async startMic() {
     try {
-      this.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!this.playing || S.sound !== 'mic') { stream.getTracks().forEach(t => t.stop()); return; }   // stopped while asking
+      this.micStream = stream;
       this.mic = this.ctx.createMediaStreamSource(this.micStream); this.mic.connect(this.input);
       $('soundNote').textContent = 'Use headphones to avoid feedback.';
     } catch (e) {
@@ -1791,11 +1823,11 @@ function refreshUI() {
   $('floorMat').value = sc.floor; $('ceilMat').value = sc.ceil;
   $('overrideMat').value = sc.override.mat || ''; $('overrideFC').checked = sc.override.floorCeil;
   const setR = (id, v, txt, vid) => { $(id).value = v; $(vid).textContent = txt; };
+  $('srcZ').max = $('lisZ').max = Math.max(0.2, sc.H - 0.1);
   setR('height', sc.H, sc.H.toFixed(1) + ' m', 'hVal');
   setR('srcZ', sc.src.z, sc.src.z.toFixed(2) + ' m', 'szVal');
   setR('lisZ', sc.lis.z, sc.lis.z.toFixed(2) + ' m', 'lzVal');
   setR('yaw', sc.lis.yaw, Math.round(sc.lis.yaw) + '°', 'yawVal');
-  $('srcZ').max = $('lisZ').max = Math.max(0.2, sc.H - 0.1);
   setR('loop', S.loop, S.loop.toFixed(1) + ' s', 'loopVal');
   setR('wet', S.wet, Math.round(S.wet * 100) + ' % wet', 'wetVal');
   setR('vol', S.vol, (S.vol > 0 ? '+' : '') + S.vol.toFixed(1) + ' dB', 'volVal');
@@ -1803,7 +1835,7 @@ function refreshUI() {
   setR('order', S.order, String(S.order), 'orderVal');
   setR('bloom', S.bloom, '+' + S.bloom + ' dB', 'bloomVal');
   $('showPaths').checked = S.showPaths; $('showRays').checked = S.showRays;
-  $('sound').value = S.sound; $('exportRate').value = String(S.exportRate);
+  $('sound').value = S.sound; $('pillarSize').value = S.pillarSize; $('exportRate').value = String(S.exportRate);
   $('normalise').checked = S.normalise; $('includeDirect').checked = S.includeDirect;
   $('undo').disabled = !slot().hist.length; $('redo').disabled = !slot().fut.length;
   $('slotA').classList.toggle('on', App.active === 0); $('slotB').classList.toggle('on', App.active === 1);
@@ -1814,7 +1846,7 @@ function refreshInspector() {
   const keys = [...App.sel].filter(k => wallInfo(k));
   if (!keys.length) { box.innerHTML = '<div class="empty">Select a wall (Select tool) to edit its material, time delay, dispersion or portal.</div>'; return; }
   const w = wallInfo(keys[0]), p = portalOf(keys[0]);
-  const opts = Engine.MAT_ORDER.map(id => `<option value="${id}" ${id === w.seg.mat ? 'selected' : ''}>${matName(id)}</option>`).join('');
+  const opts = Engine.MAT_ORDER.map(id => `<option value="${id}" ${id === w.seg.mat ? 'selected' : ''}>${esc(matName(id))}</option>`).join('');
   let html = `<div class="note">${keys.length > 1 ? keys.length + ' walls selected' : w.sh.kind + ' wall · ' + w.len.toFixed(2) + ' m'}</div>
     <label class="row" title="Wall material">Material <select id="iMat" title="Wall material">${opts}</select></label>
     <label class="row" title="Time wall: every reflection off this wall arrives this much later (0 = off, 10–2000 ms)">Time delay <span><input type="number" id="iDelay" min="0" max="2000" step="10" value="${w.seg.delay || 0}" title="Extra delay per reflection (ms)"> <span class="muted">ms</span></span></label>
@@ -1824,7 +1856,7 @@ function refreshInspector() {
     const mismatch = other && Math.abs(other.len - w.len) > 0.01 * Math.max(w.len, other.len);
     html += `<div class="note" style="color:#c678dd">Portal pair · partner ${other ? other.len.toFixed(2) + ' m' : '?'}</div>
       <label class="row" title="Fraction of amplitude that passes through the portal per traversal (≤ 1, so portals cannot add energy)">Portal gain <input type="number" id="iPGain" min="0" max="1" step="0.05" value="${p.gain}" title="Portal gain (0–1)"></label>
-      <label class="check" title="Mirror the mapping along the wall"><input type="checkbox" id="iPFlip" ${p.flip ? 'checked' : ''}> Flip mapping</label>
+      <label class="check" title="Mirror the mapping along the wall"><input type="checkbox" id="iPFlip" title="Mirror the portal mapping along the wall" ${p.flip ? 'checked' : ''}> Flip mapping</label>
       <button id="iUnpair" title="Remove this portal pair">Unpair</button>
       ${mismatch ? '<div class="warnbox">Walls differ in length; hits outside the shorter wall reflect.</div>' : ''}`;
   }
@@ -1854,7 +1886,7 @@ function updateBadges(r) {
   for (const f of r.flags) add(f, 'warn', f === 'energy capped' ? 'Total energy exceeded the safety cap and was scaled down' : f === 'length capped' ? 'The IR reached 12 s and was faded out' : 'The image-source budget limited the order');
   $('status').textContent = `${r.ms.toFixed(0)} ms · order ${r.orderUsed} · ${r.tapCount} taps · ${r.len.toFixed(2)} s`;
 }
-function fmtT(v) { return v == null ? '—' : v === 0 ? '0' : v < 10 ? v.toFixed(2) : v.toFixed(1); }
+function fmtT(v) { return typeof v === 'string' ? v : v == null ? '—' : v === 0 ? '0' : v < 10 ? v.toFixed(2) : v.toFixed(1); }
 function updateRtTable() {
   const A = App.slots[0].result, B = App.slots[1].result;
   const act = slot().result;
@@ -1865,11 +1897,12 @@ function updateRtTable() {
   if (act && act.rt60) slot().lastRt = act.rt60;
   row('Measured A', lastRt(App.slots[0]), 'Schroeder decay of room A’s IR (T20/T30)');
   if (App.slots[1].scene) row('Measured B', lastRt(App.slots[1]), 'Schroeder decay of room B’s IR (T20/T30)');
-  row('Sabine' + (App.slots[1].scene ? ' (' + 'AB'[App.active] + ')' : ''), act && act.sabine, 'Sabine estimate from volume and absorption, incl. air');
-  row('Eyring' + (App.slots[1].scene ? ' (' + 'AB'[App.active] + ')' : ''), act && act.eyring, 'Eyring estimate (better for absorbent rooms)');
+  const est = a => act ? (a ? a.map(v => v == null ? 'n/a' : v) : BAND_LABELS.map(() => 'n/a')) : null;
+  row('Sabine' + (App.slots[1].scene ? ' (' + 'AB'[App.active] + ')' : ''), est(act && act.sabine), 'Sabine estimate from volume and absorption, incl. air. n/a: open geometry or net amplification');
+  row('Eyring' + (App.slots[1].scene ? ' (' + 'AB'[App.active] + ')' : ''), est(act && act.eyring), 'Eyring estimate (better for absorbent rooms). n/a: open geometry or net amplification');
   $('rtTable').innerHTML = rows.join('');
   void A; void B;
-  $('rtNote').textContent = act ? (act.V ? `V = ${act.V.toFixed(0)} m³ · ` : 'Open geometry: no volume · ') + `transition ${(act.tMix * 1000).toFixed(0)} ms after first arrival · “—” = decay range too short` : '';
+  $('rtNote').textContent = act ? (act.V ? `V = ${act.V.toFixed(0)} m³ · ` : 'Open geometry: no volume · ') + `transition ${(act.tMix * 1000).toFixed(0)} ms after first arrival · “—” = decay range under 25 dB; n/a = estimate undefined` : '';
 }
 function updateAnalysis() {
   const r = slot().result;
@@ -2034,6 +2067,7 @@ window.addEventListener('keyup', e => { if (e.key === ' ') App.space = false; })
 function bindSceneSlider(id, set) {
   const el = $(id); let snap = null;
   el.addEventListener('pointerdown', () => { snap = snapshot(); });
+  el.addEventListener('keydown', () => { snap = snapshot(); });
   el.addEventListener('input', () => { if (!snap) snap = snapshot(); set(scene(), +el.value); refreshUI(); requestRender('preview'); });
   el.addEventListener('change', () => { if (snap) pushHistory(snap); snap = null; changed(); });
 }
@@ -2053,6 +2087,7 @@ function wireUI() {
   };
   $('soundFile').onchange = e => { const f = e.target.files[0]; if (f) AudioEng.loadFile(f); e.target.value = ''; };
   bindSetting('loop', 'loop');
+  $('pillarSize').onchange = e => { S.pillarSize = clamp(+e.target.value || 0.6, 0.1, 10); refreshUI(); autosave(); };
   bindSetting('wet', 'wet', () => AudioEng.applyMix());
   bindSetting('vol', 'vol', () => AudioEng.applyVol());
   bindSetting('rays', 'rays', ph => { if (ph === 'change') requestRender('full'); });
@@ -2154,9 +2189,24 @@ function validateScene(sc) {
     if (!Array.isArray(sh.segs) || sh.segs.length !== Engine.segCount(sh)) throw new Error('bad wall list');
   }
   const out = clone(sc);
-  out.portals = Array.isArray(sc.portals) ? sc.portals : [];
-  out.override = sc.override || { mat: null, floorCeil: true };
-  out.mats = Object.assign(Engine.defaultMaterials(), sc.mats || {});
+  const keyOk = k => typeof k === 'string' && /^[^:]+:\d+$/.test(k);
+  if (sc.portals != null && !Array.isArray(sc.portals)) throw new Error('bad portals');
+  out.portals = (sc.portals || []).map(p => {
+    if (!p || !keyOk(p.a) || !keyOk(p.b) || !isNum(p.gain)) throw new Error('bad portal');
+    return { a: p.a, b: p.b, gain: Math.min(1, Math.max(0, p.gain)), flip: !!p.flip };
+  });
+  out.mats = Engine.defaultMaterials();
+  for (const [id, m] of Object.entries(sc.mats || {})) {
+    if (!out.mats[id]) continue;                      // unknown ids are ignored
+    if (!m || !Array.isArray(m.a) || m.a.length !== 6 || !m.a.every(isNum) || !isNum(m.s)) throw new Error('bad material ' + id);
+    out.mats[id].a = m.a.map(v => Math.min(1, Math.max(-0.5, v))); out.mats[id].s = Math.min(1, Math.max(0, m.s));
+  }
+  const ov = sc.override || {};
+  out.override = { mat: ov.mat && out.mats[ov.mat] ? ov.mat : null, floorCeil: ov.floorCeil !== false };
+  for (const sh of out.shapes) {
+    sh.id = String(sh.id);
+    sh.segs = sh.segs.map(g => ({ mat: g && out.mats[g.mat] ? g.mat : 'concrete', delay: g && isNum(g.delay) ? Math.min(2000, Math.max(0, g.delay)) : 0, disp: g && isNum(g.disp) ? Math.min(50, Math.max(-50, g.disp)) : 0 }));
+  }
   out.floor = out.mats[sc.floor] ? sc.floor : 'concrete'; out.ceil = out.mats[sc.ceil] ? sc.ceil : 'concrete';
   out.lis.yaw = isNum(sc.lis.yaw) ? sc.lis.yaw : 0;
   out.nextId = isNum(sc.nextId) ? sc.nextId : sc.shapes.length + 100;

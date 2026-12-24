@@ -337,6 +337,70 @@ await test('AC29', 'file:// with no network; labels + titles; HiDPI canvas; pale
   return 'no network, all controls labelled, canvas ' + cv[0] + '×' + cv[1];
 });
 
+
+await test('R4', 'regression: A/B background renders do not cancel each other; results applied in order', async () => {
+  const { page, ctx } = await open();
+  await page.click('#copyAB');
+  await page.selectOption('#preset', 'cathedral');
+  await page.waitForTimeout(600);
+  await page.reload();                                  // boot with both slots: B must not be aborted by A
+  await page.waitForFunction(() => __IF.App.slots[0].result && __IF.App.slots[1].result && __IF.App.slots[0].result.quality === 'full' && __IF.App.slots[1].result.quality === 'full', null, { timeout: 30000 });
+  const log = await page.evaluate(() => __IF.App.stats.log);
+  for (const k of [0, 1]) { const ids = log.filter(e => e[0] === k).map(e => e[1]); assert(ids.every((v, i) => !i || v > ids[i - 1]), 'slot ' + k + ' applied out of order: ' + ids); }
+  const bRow = await page.$$eval('#rtTable tr', trs => trs.find(t => t.textContent.startsWith('Measured B')).textContent);
+  assert(/\d\.\d/.test(bRow), 'Measured B empty after boot');
+  await ctx.close();
+  return 'both slots rendered at boot; ids monotonic';
+});
+
+await test('R5', 'regression: invalid portals/materials in a file are rejected without side effects', async () => {
+  const { page, ctx } = await open();
+  const before = await page.evaluate(() => JSON.stringify(__IF.scene()));
+  const res = await page.evaluate(() => {
+    const st = __IF.stateForSave();
+    const a = JSON.parse(JSON.stringify(st)); a.slots[0].portals = [null];
+    const b = JSON.parse(JSON.stringify(st)); b.slots[0].mats.plaster.a = ['<img src=x onerror=alert(1)>'];
+    return [__IF.loadJsonText(JSON.stringify(a)), __IF.loadJsonText(JSON.stringify(b))];
+  });
+  const after = await page.evaluate(() => JSON.stringify(__IF.scene()));
+  assert(res[0] === false && res[1] === false && before === after, 'bad file accepted: ' + res);
+  await ctx.close();
+  return 'both rejected, state untouched';
+});
+
+await test('R6', 'A/B switch with audio running crossfades to the other IR', async () => {
+  const { page, ctx } = await open();
+  await page.click('#startBtn');
+  await page.waitForFunction(() => __IF.AudioEng.swaps >= 1, null, { timeout: 10000 });
+  await page.click('#copyAB'); await page.click('#slotB');
+  await loadPreset(page, 'cathedral');
+  const s1 = await page.evaluate(() => __IF.AudioEng.swaps);
+  await page.click('#slotA'); await page.waitForTimeout(800);
+  const s2 = await page.evaluate(() => ({ swaps: __IF.AudioEng.swaps, len: __IF.AudioEng.cur.conv.buffer.duration, want: __IF.App.slots[0].result.len }));
+  assert(s2.swaps > s1 && Math.abs(s2.len - s2.want) < 0.01, JSON.stringify(s2));
+  await ctx.close();
+  return `swaps ${s1} → ${s2.swaps}; convolver holds room A (${s2.len.toFixed(2)} s)`;
+});
+
+await test('AC17P', 'infinite corridor: 10 s offline render of the looping clap is finite, peak < 1', async () => {
+  const { page, ctx } = await open();
+  await loadPreset(page, 'corridor');
+  const r = await page.evaluate(async () => {
+    const res = __IF.App.slots[0].result, fs = res.fs;
+    const oc = new OfflineAudioContext(2, 10 * fs, fs);
+    const ir = oc.createBuffer(2, res.irL.length, fs); ir.copyToChannel(res.irL, 0); ir.copyToChannel(res.irR, 1);
+    const conv = oc.createConvolver(); conv.normalize = false; conv.buffer = ir; conv.connect(oc.destination);
+    const x = __IF.Engine.testSound('clap', fs), b = oc.createBuffer(1, x.length, fs); b.copyToChannel(x, 0);
+    for (let t = 0; t < 10; t += 2) { const s = oc.createBufferSource(); s.buffer = b; s.connect(conv); s.start(t); }
+    const out = await oc.startRendering();
+    let pk = 0, fin = true; for (let c = 0; c < 2; c++) for (const v of out.getChannelData(c)) { if (!isFinite(v)) fin = false; pk = Math.max(pk, Math.abs(v)); }
+    return { pk, fin };
+  });
+  assert(r.fin && r.pk < 1, JSON.stringify(r));
+  await ctx.close();
+  return 'peak ' + r.pk.toFixed(3);
+});
+
 await browser.close();
 let fail = 0;
 for (const [id, ok, name, info, ms] of results) {
