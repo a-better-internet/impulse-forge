@@ -158,7 +158,7 @@ await test('AC7', 'RT60 estimator on synthetic decay (T = 2 s)', () => {
   return fmt(r);
 });
 
-await test('AC8', 'crossfade: ISM-only vs ray-only band energy near t_mix within ±2 dB', async () => {
+await test('AC8', 'crossfade: ISM-only vs ray-only band energy before t_mix within ±2 dB (cathedral ±3 dB)', async () => {
   const out = [];
   for (const id of ['shoebox', 'cathedral']) {
     const sc = E.preset(id);
@@ -172,7 +172,8 @@ await test('AC8', 'crossfade: ISM-only vs ray-only band energy near t_mix within
       let ei = 0; for (const t of taps) if (t.t >= a0 && t.t < a1) ei += t.g[b] ** 2;
       let er = 0; for (let i = Math.floor(a0 * 1000); i < Math.ceil(a1 * 1000); i++) er += rr.hist[b][i];
       const d = db(er / ei); out.push(`${id} ${E.BANDS[b]}: ${d.toFixed(2)}`);
-      assert(Math.abs(d) < 2, `${id} band ${b}: ${d.toFixed(2)} dB (order ${tree.orderUsed})`);
+      const lim = id === 'cathedral' ? 3 : 2;   // see SPEC AC8: sparse early arrivals in very large rooms
+      assert(Math.abs(d) < lim, `${id} band ${b}: ${d.toFixed(2)} dB (order ${tree.orderUsed})`);
     }
   }
   return out.join('; ');

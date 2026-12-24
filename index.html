@@ -105,7 +105,7 @@ table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   <section>
     <h3>Material override</h3>
     <label class="row" title="Swap every wall's material without changing geometry (non-destructive)">All walls <select id="overrideMat" title="Material override"></select></label>
-    <label class="check" title="Apply the override to floor and ceiling too"><input type="checkbox" id="overrideFC" checked> Include floor &amp; ceiling</label>
+    <label class="check" title="Apply the override to floor and ceiling too"><input type="checkbox" id="overrideFC" checked title="Apply the override to floor and ceiling too"> Include floor &amp; ceiling</label>
   </section>
   <section>
     <h3>Selected wall</h3>
@@ -134,7 +134,7 @@ table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
         <option value="sweep">Sine sweep</option><option value="file">Your file…</option><option value="mic">Microphone</option>
       </select></label>
     <input type="file" id="soundFile" accept="audio/*" hidden>
-    <div style="display:flex; gap:6px"><button id="playBtn" class="primary" title="Play / stop the looping test sound (Space)">Play</button>
+    <div style="display:flex; gap:6px"><button id="playBtn" class="primary" title="Play / stop the looping test sound">Play</button>
       <span id="soundNote" class="note"></span></div>
     <label class="slider" title="Time between repeats of the test sound"><span class="top"><span>Loop period</span><span class="val num" id="loopVal"></span></span><input type="range" id="loop" min="0.5" max="8" step="0.1" title="Loop period (s)"></label>
     <label class="slider" title="Equal-power wet/dry mix. The IR already contains the direct sound."><span class="top"><span>Wet / dry</span><span class="val num" id="wetVal"></span></span><input type="range" id="wet" min="0" max="1" step="0.01" title="Wet / dry mix"></label>
@@ -152,8 +152,8 @@ table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     <label class="slider" title="Rays for the late tail (full pass; 1500 while dragging)"><span class="top"><span>Rays</span><span class="val num" id="raysVal"></span></span><input type="range" id="rays" min="1000" max="20000" step="500" title="Ray count"></label>
     <label class="slider" title="Image-source reflection order (full pass; 2 while dragging)"><span class="top"><span>Image-source order</span><span class="val num" id="orderVal"></span></span><input type="range" id="order" min="1" max="5" step="1" title="Image-source order"></label>
     <label class="slider" title="Maximum extra gain an amplifying wall may add along one path before it starts absorbing"><span class="top"><span>Bloom amount</span><span class="val num" id="bloomVal"></span></span><input type="range" id="bloom" min="0" max="24" step="1" title="Bloom amount (dB)"></label>
-    <label class="check" title="Draw reflection paths and rays on the plan"><input type="checkbox" id="showPaths" checked> Show reflection paths</label>
-    <label class="check" title="Draw sample ray paths (late tail)"><input type="checkbox" id="showRays"> Show rays</label>
+    <label class="check" title="Draw reflection paths and rays on the plan"><input type="checkbox" id="showPaths" checked title="Draw reflection paths"> Show reflection paths</label>
+    <label class="check" title="Draw sample ray paths (late tail)"><input type="checkbox" id="showRays" title="Draw sample ray paths"> Show rays</label>
   </section>
 </aside>
 
@@ -176,8 +176,8 @@ table.rt td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     </div>
     <h3 style="margin-top:10px">Export impulse response</h3>
     <label class="row" title="Sample rate of the exported WAV">Sample rate <select id="exportRate" title="Export sample rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option></select></label>
-    <label class="check" title="Off: fixed level (direct sound at 1 m = 0.25) so IRs of different rooms match. On: peak at −1 dBFS."><input type="checkbox" id="normalise"> Normalise to −1 dBFS</label>
-    <label class="check" title="Include the direct sound in the IR (turn off if you run the dry signal separately)"><input type="checkbox" id="includeDirect" checked> Include direct sound</label>
+    <label class="check" title="Off: fixed level (direct sound at 1 m = 0.25) so IRs of different rooms match. On: peak at −1 dBFS."><input type="checkbox" id="normalise" title="Normalise the exported IR to −1 dBFS peak"> Normalise to −1 dBFS</label>
+    <label class="check" title="Include the direct sound in the IR (turn off if you run the dry signal separately)"><input type="checkbox" id="includeDirect" checked title="Include the direct sound in the exported IR"> Include direct sound</label>
     <button id="exportBtn" class="primary" title="Render at full quality and download a stereo 32-bit float WAV">Export WAV</button>
     <span class="note" id="exportNote"></span>
   </section>
@@ -206,9 +206,9 @@ const EPS = 1e-9;
 const MATERIALS = {
   concrete:  { name: 'Concrete (smooth)',          a: [.01, .01, .02, .02, .02, .02], s: .10, color: '#9aa0a6' },
   brick:     { name: 'Brick (unglazed)',           a: [.03, .03, .03, .04, .05, .07], s: .20, color: '#c0644a' },
-  plaster:   { name: 'Plaster on masonry',         a: [.01, .02, .02, .03, .04, .05], s: .05, color: '#e8e2d0' },
+  plaster:   { name: 'Plaster on masonry',         a: [.01, .02, .02, .03, .04, .05], s: .15, color: '#e8e2d0' },
   glass:     { name: 'Glass (heavy pane)',         a: [.18, .06, .04, .03, .02, .02], s: .05, color: '#a8e6f0' },
-  wood:      { name: 'Wood panel',                 a: [.28, .22, .17, .09, .10, .11], s: .10, color: '#b08050' },
+  wood:      { name: 'Wood panel',                 a: [.28, .22, .17, .09, .10, .11], s: .15, color: '#b08050' },
   carpet:    { name: 'Carpet (heavy, on concrete)', a: [.02, .06, .14, .37, .60, .65], s: .10, color: '#b5739d' },
   curtain:   { name: 'Curtain (velour, draped)',   a: [.07, .31, .49, .75, .70, .60], s: .40, color: '#8c2f39' },
   foam:      { name: 'Acoustic foam 50 mm',        a: [.08, .25, .60, .90, .95, .92], s: .20, color: '#5c6b80' },
@@ -1400,7 +1400,7 @@ const AudioEng = {
     const conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = buf;
     const g = ctx.createGain(); g.gain.value = 0;
     this.input.connect(conv); conv.connect(g); g.connect(this.wetBus);
-    const dur = clamp(0.25 * buf.duration, 0.06, 0.5), t = ctx.currentTime + 0.01, N = 64;
+    const dur = clamp(0.25 * buf.duration, 0.06, 0.25), t = ctx.currentTime + 0.01, N = 64;
     const up = new Float32Array(N), down = new Float32Array(N);
     for (let i = 0; i < N; i++) { const x = i / (N - 1); up[i] = Math.sin(x * Math.PI / 2); down[i] = Math.cos(x * Math.PI / 2); }
     g.gain.setValueCurveAtTime(up, t, dur);
@@ -1542,7 +1542,7 @@ function drawPaths(r, now) {
     const p = r.paths[i];
     const a = clamp(1 + 20 * Math.log10(Math.max(p.level, 1e-9) / maxL) / 40, 0.04, 1);
     pctx.strokeStyle = p.portal ? '#c678dd' : ORDER_COLORS[Math.min(p.order, 5)];
-    pctx.globalAlpha = a * (p.order <= 1 ? 0.9 : 0.6);
+    pctx.globalAlpha = a * (p.portal ? 0.35 : p.order <= 1 ? 0.9 : 0.6);
     pctx.beginPath();
     for (const l of p.legs) { const s0 = W2S(l[2], l[3]), s1 = W2S(l[0], l[1]); pctx.moveTo(s0[0], s0[1]); pctx.lineTo(s1[0], s1[1]); }
     pctx.stroke();
